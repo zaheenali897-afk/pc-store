@@ -1,9 +1,8 @@
-import Image from "next/image";
+import { Thumb } from "@/components/thumb";
 import type { Order, OrderEvent, OrderItem, Refund } from "@/generated/prisma/client";
 import { formatMoney } from "@/lib/money";
 import { METHOD_LABEL, PAYMENT_LABEL, STATUS_LABEL, type OrderStatus, type PaymentMethod } from "@/lib/order-rules";
 import { addressSchema, type ShipTo } from "@/lib/orders";
-import { mediaUrl } from "@/lib/site";
 
 export function countryName(code: string) {
   return new Intl.DisplayNames("en", { type: "region" }).of(code) ?? code;
@@ -40,13 +39,13 @@ type FullOrder = Order & { items: OrderItem[]; events: OrderEvent[]; refunds: Re
 export function OrderView({ order, taxLabel }: { order: FullOrder; taxLabel: string }) {
   const address = addressSchema.parse(order.shipTo);
   return (
-    <div className="grid gap-14 lg:grid-cols-[1.5fr_1fr]">
+    <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
       <div className="space-y-12">
         <section aria-label="Items">
-          <ul className="border-t border-line">
+          <ul className="space-y-3">
             {order.items.map((item) => (
-              <li key={item.id} className="flex gap-5 border-b border-line py-4">
-                <div className="relative h-18 w-24 shrink-0 bg-surface">{item.mediaId && <Image src={mediaUrl(item.mediaId)} alt="" fill sizes="6rem" className="object-contain p-1.5" />}</div>
+              <li key={item.id} className="panel flex gap-4 p-4 sm:gap-6 sm:p-5">
+                <Thumb id={item.mediaId} className="w-24 self-start sm:w-32" />
                 <div className="flex-1">
                   <p className="font-medium">{item.name}</p>
                   <p className="text-sm text-muted">{item.variantName}, SKU {item.sku}</p>
@@ -59,12 +58,12 @@ export function OrderView({ order, taxLabel }: { order: FullOrder; taxLabel: str
         </section>
         <section>
           <h2 className="text-2xl">Progress</h2>
-          <ol className="mt-5 space-y-4 border-l border-line pl-5">
-            {order.events.map((event) => <li key={event.id}>{event.message}<span className="block text-sm text-muted">{formatDate(event.createdAt, true)}</span></li>)}
+          <ol className="ml-1 mt-5 space-y-5 border-l border-line pl-6">
+            {order.events.map((event) => <li key={event.id} className="relative before:absolute before:-left-6 before:top-1.5 before:size-2.5 before:-translate-x-1/2 before:bg-accent">{event.message}<span className="block text-sm text-muted">{formatDate(event.createdAt, true)}</span></li>)}
           </ol>
         </section>
       </div>
-      <div className="space-y-9 self-start bg-surface p-6 sm:p-8">
+      <div className="panel space-y-9 self-start">
         <dl className="space-y-2">
           <div><dt className="sr-only">Status</dt><dd className="text-2xl font-semibold" data-testid="order-status">{STATUS_LABEL[order.status as OrderStatus]}</dd></div>
           <div><dt className="sr-only">Payment</dt><dd className="text-muted">{METHOD_LABEL[order.paymentMethod as PaymentMethod]}, {PAYMENT_LABEL[order.paymentStatus].toLowerCase()}</dd></div>

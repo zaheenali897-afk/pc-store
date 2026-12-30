@@ -21,8 +21,8 @@ export async function SiteFooter() {
   const [{ store, navigation }, categories] = await Promise.all([getSettings(), getCategories()]);
   return (
     <footer className="mt-28 border-t border-line pb-[env(safe-area-inset-bottom)]">
-      <div className="wrap-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-        <div className="max-w-xs">
+      <div className="wrap-page grid grid-cols-2 gap-10 py-14 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+        <div className="col-span-2 max-w-xs lg:col-span-1">
           <Brand />
           <p className="mt-4 text-muted">{navigation.footerText}</p>
           {[store.email, store.phone, store.address].filter(Boolean).map((line) => <p key={line} className="mt-2 whitespace-pre-line text-muted">{line}</p>)}

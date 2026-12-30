@@ -10,7 +10,7 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
       {store.mode === "demo" && <p className="bg-surface px-5 py-2 text-center text-sm">Demo store. Products are samples and orders are not sent.</p>}
       <SiteHeader />
       <ViewTransition>
-        <main id="main" tabIndex={-1} className="outline-none">{children}</main>
+        <main id="main" tabIndex={-1} className="lit outline-none">{children}</main>
       </ViewTransition>
       <SiteFooter />
     </>

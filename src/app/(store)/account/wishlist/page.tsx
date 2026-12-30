@@ -12,10 +12,10 @@ async function Wishlist() {
   const products = await getCards(saved.map((item) => item.productId));
   if (products.length === 0) return <p className="mt-5 text-muted">Nothing saved yet. Use “Save to wishlist” on a product page.</p>;
   return (
-    <ul className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="mt-8 grid gap-6 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3">
       {products.map((product) => (
-        <li key={product.id}>
-          <ProductCard product={product} currency={store.currency} />
+        <li key={product.id} className="flex flex-col">
+          <div className="flex-1"><ProductCard product={product} currency={store.currency} /></div>
           <form action={toggleWishlist}>
             <input type="hidden" name="productId" value={product.id} />
             <button type="submit" className="min-h-11 text-sm text-muted hover:text-ink" aria-label={`Remove ${product.name}`}>Remove</button>

@@ -152,8 +152,8 @@ export async function getRelated(productId: string, categoryId: string) {
   cacheLife("hours");
   cacheTag("catalog", "settings");
   const where = { ...(await visible()), id: { not: productId }, variants: { some: {} } };
-  const same = await db.product.findMany({ where: { ...where, categoryId }, orderBy: { createdAt: "desc" }, take: 4, select: cardSelect });
-  const other = same.length === 4 ? [] : await db.product.findMany({ where: { ...where, categoryId: { not: categoryId } }, orderBy: { createdAt: "desc" }, take: 4 - same.length, select: cardSelect });
+  const same = await db.product.findMany({ where: { ...where, categoryId }, orderBy: { createdAt: "desc" }, take: 3, select: cardSelect });
+  const other = same.length === 3 ? [] : await db.product.findMany({ where: { ...where, categoryId: { not: categoryId } }, orderBy: { createdAt: "desc" }, take: 3 - same.length, select: cardSelect });
   return toCards([...same, ...other]);
 }
 

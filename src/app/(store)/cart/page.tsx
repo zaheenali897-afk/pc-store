@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { applyCoupon, removeCartItem, removeCoupon, updateCartItem } from "@/app/actions/cart";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { Totals } from "@/components/order-view";
+import { Thumb } from "@/components/thumb";
 import { getCart, MAX_QUANTITY, priceCart } from "@/lib/cart";
 import { formatMoney } from "@/lib/money";
-import { mediaUrl } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Cart" };
 
@@ -23,13 +22,16 @@ async function CartContents() {
     );
   }
   return (
-    <div className="mt-10 grid gap-14 lg:grid-cols-[1.6fr_1fr]">
-      <ul className="border-t border-line">
+    <div className="mt-10 grid gap-10 lg:grid-cols-[1.6fr_1fr]">
+      <ul className="space-y-3 self-start">
         {lines.map((line) => (
-          <li key={line.variantId} className="grid grid-cols-[6rem_1fr] gap-5 border-b border-line py-6 sm:grid-cols-[9rem_1fr_auto]">
-            <div className="relative aspect-4/3 bg-surface">{line.image && <Image src={mediaUrl(line.image.id)} alt="" fill sizes="9rem" className="object-contain p-2" />}</div>
-            <div>
-              <h2 className="text-lg"><Link href={`/products/${line.slug}`} className="hover:text-accent">{line.name}</Link></h2>
+          <li key={line.variantId} className="panel flex gap-4 p-4 sm:gap-6 sm:p-5">
+            <Thumb id={line.image?.id} className="w-24 self-start sm:w-44" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+                <h2 className="text-lg sm:text-xl"><Link href={`/products/${line.slug}`} className="hover:text-accent">{line.name}</Link></h2>
+                <p className="font-semibold tabular-nums sm:text-lg">{formatMoney(line.price * line.quantity, currency)}</p>
+              </div>
               <p className="mt-1 text-sm text-muted">{line.variantName}, {formatMoney(line.price, currency)} each</p>
               {line.problem && <p className="mt-2 text-bad">{line.problem}</p>}
               <div className="mt-4 flex flex-wrap items-end gap-2">
@@ -44,11 +46,10 @@ async function CartContents() {
                 </form>
               </div>
             </div>
-            <p className="col-start-2 font-semibold tabular-nums sm:col-start-3">{formatMoney(line.price * line.quantity, currency)}</p>
           </li>
         ))}
       </ul>
-      <section aria-label="Summary" className="space-y-7 self-start bg-surface p-6 sm:p-8 lg:sticky lg:top-24">
+      <section aria-label="Summary" className="panel space-y-7 self-start lg:sticky lg:top-24">
         <Totals amounts={totals} currency={currency} taxLabel={settings.tax.label} taxIncluded={settings.tax.included} shippingName={method.name} />
         {couponCode ? (
           <form action={removeCoupon} className="flex items-center justify-between gap-4">

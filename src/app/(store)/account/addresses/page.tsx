@@ -14,7 +14,7 @@ async function Addresses() {
     <>
       <ul className="mt-8 grid gap-6 sm:grid-cols-2">
         {addresses.map((address) => (
-          <li key={address.id} className="bg-surface p-5">
+          <li key={address.id} className="panel">
             {address.isDefault && <p className="mb-2 text-sm">Used first at checkout</p>}
             <AddressLines address={address} />
             <form action={deleteAddress}><input type="hidden" name="id" value={address.id} /><button type="submit" className="mt-2 min-h-11 text-muted hover:text-ink">Delete</button></form>
@@ -22,7 +22,7 @@ async function Addresses() {
         ))}
       </ul>
       <h2 className="mb-5 mt-12 text-2xl">Add an address</h2>
-      <ActionForm action={saveAddress} className="max-w-2xl space-y-5">
+      <ActionForm action={saveAddress} className="panel max-w-3xl space-y-5">
         <AddressFields countries={shipping.countries} address={{ name: user.name }} />
         <Check label="Use this first at checkout" name="isDefault" defaultChecked={addresses.length === 0} />
         <SubmitButton>Save address</SubmitButton>

@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/session";
 async function Profile() {
   const user = await requireUser();
   return (
-    <ActionForm action={updateProfile} className="mt-8 max-w-md space-y-5">
+    <ActionForm action={updateProfile} className="panel mt-8 max-w-xl space-y-5">
       <Field label="Name" name="name" autoComplete="name" required maxLength={100} defaultValue={user.name} />
       <Field label="Email" type="email" readOnly value={user.email} hint={user.emailVerified ? "Confirmed." : "Not confirmed yet."} />
       <SubmitButton>Save</SubmitButton>

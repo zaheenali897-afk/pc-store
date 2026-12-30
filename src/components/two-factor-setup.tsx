@@ -8,7 +8,7 @@ export function TwoFactorSetup() {
   const [setup, start] = useActionState(startTwoFactor, {});
   if (!setup.qr) {
     return (
-      <form action={start} className="max-w-md space-y-5">
+      <form action={start} className="panel max-w-xl space-y-5">
         <Field label="Your password" name="password" type="password" autoComplete="current-password" required />
         <SubmitButton>Set up two-step login</SubmitButton>
         <p role="status" className="text-bad">{setup.error}</p>
@@ -16,7 +16,7 @@ export function TwoFactorSetup() {
     );
   }
   return (
-    <div className="max-w-md space-y-6">
+    <div className="panel max-w-xl space-y-6">
       <p>Scan this with an authenticator app such as Google Authenticator, 1Password or Aegis.</p>
       <div className="w-52 bg-white p-3" role="img" aria-label="QR code for your authenticator app" dangerouslySetInnerHTML={{ __html: setup.qr }} />
       <p className="text-sm text-muted">Or type this key: <code className="break-all text-ink">{setup.secret}</code></p>

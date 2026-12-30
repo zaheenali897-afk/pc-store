@@ -1,9 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductGrid } from "@/components/product-card";
 import { getCategories, listingSchema, listProducts, PAGE_SIZE, SORTS, type Listing } from "@/lib/catalog";
 import { currencyDigits } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
+import { mediaUrl } from "@/lib/site";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -37,15 +39,21 @@ export async function ProductListing({ category: params, searchParams, search = 
     <div className="wrap-page py-12 sm:py-16">
       <h1 className="text-4xl sm:text-6xl">{title}</h1>
       {category?.description && <p className="mt-4 max-w-prose text-muted">{category.description}</p>}
-      <nav aria-label="Categories" className="-mx-5 mt-8 flex gap-1 overflow-x-auto px-5">
-        {[{ slug: "", name: "Everything" }, ...categories].map((item) => {
+      <nav aria-label="Categories" className="-mx-5 mt-8 flex gap-2 overflow-x-auto px-5 py-1 sm:-mx-8 sm:gap-3 sm:px-8 xl:mx-0 xl:grid xl:grid-cols-7 xl:px-0">
+        {[{ slug: "", name: "Everything", imageId: null }, ...categories].map((item) => {
           const current = !search && item.slug === (slug ?? "");
-          return <Link key={item.slug} href={`/shop${item.slug && `/${item.slug}`}`} aria-current={current ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center px-3 ${current ? "bg-surface text-ink" : "text-muted hover:text-ink"}`}>{item.name}</Link>;
+          return (
+            <Link key={item.slug} href={`/shop${item.slug && `/${item.slug}`}`} aria-current={current ? "page" : undefined} className={`studio group relative flex h-28 w-36 shrink-0 items-end px-3 pb-2 text-sm font-semibold outline-1 -outline-offset-1 hover:outline-accent sm:h-32 xl:w-auto ${current ? "outline-2 outline-accent" : "outline-line"}`}>
+              {item.imageId && <Image src={mediaUrl(item.imageId)} alt="" fill sizes="11rem" className="object-contain px-3 pb-8 pt-2 transition-transform duration-500 group-hover:scale-106" />}
+              {!item.imageId && !item.slug && <span aria-hidden="true" className="absolute left-3 top-2 text-3xl font-bold [font-stretch:120%]">All</span>}
+              <span className="relative">{item.name}</span>
+            </Link>
+          );
         })}
       </nav>
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[15rem_1fr]">
-        <form className="grid grid-cols-2 items-end gap-4 self-start lg:sticky lg:top-24 lg:grid-cols-1 lg:gap-6">
+      <div className="mt-10 grid gap-10 lg:grid-cols-[17rem_1fr]">
+        <form className="panel p-5 sm:p-6 grid grid-cols-2 items-end gap-4 self-start lg:sticky lg:top-24 lg:grid-cols-1 lg:gap-6">
           {/* Phones have the search icon in the header instead. */}
           <div className={search ? "col-span-2 lg:col-span-1" : "hidden lg:block"}>
             <label htmlFor="q" className="text-sm font-medium">Search</label>
@@ -82,7 +90,7 @@ export async function ProductListing({ category: params, searchParams, search = 
               </label>
             </div>
           </details>
-          <button type="submit" className="button-quiet w-full">Show products</button>
+          <button type="submit" className="button-primary w-full px-3">Show products</button>
         </form>
 
         <section aria-label="Products">
@@ -90,7 +98,7 @@ export async function ProductListing({ category: params, searchParams, search = 
           {products.length > 0 ? (
             <ProductGrid products={products} currency={store.currency} />
           ) : (
-            <div className="max-w-prose">
+            <div className="panel">
               <h2 className="text-2xl">Nothing matches</h2>
               <p className="mt-3 text-muted">{filtered || filters.q ? "Try fewer filters or a shorter search." : "Products will appear here as soon as they are added."}</p>
               {(filtered || filters.q) && <Link href="/shop" className="button-quiet mt-6">See everything</Link>}

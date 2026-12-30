@@ -49,7 +49,7 @@ export function ProductCard({ product, currency, priority = false }: { product: 
             {product.specs.map((spec) => (
               <div key={spec.name} className="flex justify-between gap-4">
                 <dt className="shrink-0 text-muted">{spec.name}</dt>
-                <dd className="truncate" title={spec.value}>{spec.value}</dd>
+                <dd className="text-right">{spec.value}</dd>
               </div>
             ))}
           </dl>

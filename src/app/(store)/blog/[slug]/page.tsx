@@ -35,12 +35,12 @@ async function Article({ params }: Pick<Props, "params">) {
   return (
     <article>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />
-      <h1 className="max-w-4xl text-4xl sm:text-6xl">{post.title}</h1>
-      <p className="mt-5 text-muted">{post.publishedAt && formatDate(post.publishedAt)}{post.topic && ` in ${post.topic}`}</p>
-      {post.cover && <Image src={mediaUrl(post.cover.id)} alt={post.cover.alt} width={post.cover.width} height={post.cover.height} priority sizes="(min-width: 1344px) 80rem, 100vw" className="mt-10 max-h-[32rem] w-full bg-surface object-contain" />}
+      <h1 className="mx-auto max-w-3xl text-4xl sm:text-5xl">{post.title}</h1>
+      <p className="mx-auto mt-5 max-w-3xl text-muted">{post.publishedAt && formatDate(post.publishedAt)}{post.topic && ` in ${post.topic}`}</p>
+      {post.cover && <Image src={mediaUrl(post.cover.id)} alt={post.cover.alt} width={post.cover.width} height={post.cover.height} priority sizes="(min-width: 1344px) 80rem, 100vw" className="mt-10 max-h-[32rem] w-full studio object-contain p-6 sm:p-10" />}
       {/* Raw HTML in the text is ignored, so an article cannot run scripts. */}
-      <div className="prose mt-12"><Markdown>{post.body}</Markdown></div>
-      <nav aria-label="Share" className="mt-12 flex flex-wrap items-center gap-x-5"><span className="text-muted">Share</span>{share.map(([label, href]) => <a key={label} href={href} rel="noopener" className="flex min-h-11 items-center text-link">{label}</a>)}</nav>
+      <div className="prose mx-auto mt-12 max-w-3xl"><Markdown>{post.body}</Markdown></div>
+      <nav aria-label="Share" className="mx-auto mt-12 flex max-w-3xl flex-wrap items-center gap-x-5"><span className="text-muted">Share</span>{share.map(([label, href]) => <a key={label} href={href} rel="noopener" className="flex min-h-11 items-center text-link">{label}</a>)}</nav>
       {post.related.length > 0 && <section className="mt-20"><h2 className="mb-10 text-3xl">Keep reading</h2><PostList posts={post.related} /></section>}
     </article>
   );

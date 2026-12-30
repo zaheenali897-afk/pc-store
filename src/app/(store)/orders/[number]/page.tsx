@@ -25,7 +25,7 @@ async function OrderDetails({ params, searchParams }: PageProps<"/orders/[number
         {waiting && order.paymentMethod === "ONLINE" ? "We are waiting for your payment. This page updates once our payment provider confirms it." : waiting ? "Your items are held. We start preparing them when your payment arrives." : `Updates go to ${order.email}.`}
       </p>
       {waiting && order.paymentMethod === "BANK" && (
-        <section className="mb-12 bg-surface p-6">
+        <section className="panel mb-12">
           <h2 className="text-xl">Pay by bank transfer</h2>
           <p className="mt-3 whitespace-pre-line">{settings.payments.bankDetails}</p>
           <p className="mt-3">Use <strong>{order.number}</strong> as the reference.</p>

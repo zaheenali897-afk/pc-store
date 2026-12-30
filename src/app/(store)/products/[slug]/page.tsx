@@ -103,6 +103,7 @@ async function Details({ params }: Pick<Props, "params">) {
         variants={product.variants}
         images={product.images}
         currency={store.currency}
+        demo={product.isDemo}
         intro={
           <>
             <p className="text-muted">{product.brand.name}</p>
@@ -117,7 +118,7 @@ async function Details({ params }: Pick<Props, "params">) {
         <p className="mt-3 text-sm text-muted">See <Link href="/info/delivery" className="text-link">delivery</Link> and <Link href="/info/returns" className="text-link">returns</Link>.</p>
       </BuyBox>
 
-      <div className="mt-24 grid gap-16 lg:grid-cols-2">
+      <div className="mt-20 grid gap-12 lg:grid-cols-2 lg:gap-16">
         <section aria-labelledby="about">
           <h2 id="about" className="text-3xl">About this product</h2>
           <p className="mt-5 max-w-prose whitespace-pre-line leading-7">{product.description || product.summary}</p>
@@ -128,12 +129,12 @@ async function Details({ params }: Pick<Props, "params">) {
             </>
           )}
         </section>
-        <section aria-labelledby="specs">
+        <section aria-labelledby="specs" className="panel self-start">
           <h2 id="specs" className="text-3xl">Specifications</h2>
           {product.specs.length > 0 ? (
             <dl className="mt-5">
               {product.specs.map((spec) => (
-                <div key={spec.name} className="grid grid-cols-[2fr_3fr] gap-4 border-b border-line py-3">
+                <div key={spec.name} className="grid grid-cols-[2fr_3fr] gap-4 border-b border-line py-3 last:border-0">
                   <dt className="text-muted">{spec.name}</dt>
                   <dd>{spec.value}</dd>
                 </div>
@@ -144,11 +145,11 @@ async function Details({ params }: Pick<Props, "params">) {
         </section>
       </div>
 
-      <section aria-labelledby="reviews" className="mt-24 grid gap-12 lg:grid-cols-[1.4fr_1fr]">
+      <section aria-labelledby="reviews" className={`mt-20 grid gap-x-12 gap-y-5 ${product.reviews.length ? "lg:grid-cols-[1.4fr_1fr]" : "max-w-xl"}`}>
         <div>
           <h2 id="reviews" className="text-3xl">Reviews</h2>
           {product.reviews.length === 0 && <p className="mt-5 text-muted">No reviews yet.</p>}
-          <ul className="mt-6 space-y-9">
+          {product.reviews.length > 0 && <ul className="mt-6 space-y-9">
             {product.reviews.map((review) => (
               <li key={review.id}>
                 <Stars average={review.rating} />
@@ -157,13 +158,13 @@ async function Details({ params }: Pick<Props, "params">) {
                 <p className="mt-2 text-sm">{review.authorName}, {review.createdAt.toLocaleDateString("en", { dateStyle: "long", timeZone: "UTC" })}{review.byStaff && ". Added by the store, not counted in the score."}</p>
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
         <Suspense><ReviewForm productId={product.id} /></Suspense>
       </section>
 
       {related.length > 0 && (
-        <section aria-labelledby="related" className="mt-24">
+        <section aria-labelledby="related" className="mt-20">
           <h2 id="related" className="mb-10 text-3xl">More from the shop</h2>
           <ProductGrid products={related} currency={store.currency} />
         </section>

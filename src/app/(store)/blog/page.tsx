@@ -19,7 +19,7 @@ async function Posts({ searchParams }: Pick<PageProps<"/blog">, "searchParams">)
       </form>
       {topics.length > 0 && (
         <nav aria-label="Topics" className="mt-6 flex flex-wrap gap-1">
-          {["", ...topics].map((item) => <Link key={item} href={item ? `/blog?topic=${encodeURIComponent(item)}` : "/blog"} aria-current={item === topic ? "page" : undefined} className={`flex min-h-11 items-center px-3 ${item === topic ? "bg-surface" : "text-muted hover:text-ink"}`}>{item || "All topics"}</Link>)}
+          {["", ...topics].map((item) => <Link key={item} href={item ? `/blog?topic=${encodeURIComponent(item)}` : "/blog"} aria-current={item === topic ? "page" : undefined} className="tab">{item || "All topics"}</Link>)}
         </nav>
       )}
       <div className="mt-12">{posts.length ? <PostList posts={posts} /> : <p className="text-muted">No articles match.</p>}</div>
