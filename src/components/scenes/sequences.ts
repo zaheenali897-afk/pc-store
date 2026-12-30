@@ -75,19 +75,4 @@ export const SEQUENCES: Record<SceneModel, Sequence> = {
         .to(part("chips_front", "chips_back", "pad_front", "pad_back", "spreader_front", "spreader_back", "leds", "diffuser"), { open: 0, tip: 0, duration: 0.18, stagger: 0.008, ease: smooth }, 0.7);
     },
   },
-  // Parts rise in the order power reaches them, under a slow pass across the board.
-  motherboard: {
-    scale: 0.98,
-    labels: "columns",
-    stand: 0,
-    start: { ...base, pitch: 1.24, yaw: -0.32, roll: 0.06, zoom: 0.92 },
-    play(timeline, pose, part) {
-      timeline
-        .to(pose, { pitch: 0.62, yaw: 0.5, roll: 0, zoom: 0.86, y: -0.42, duration: 0.42, ease: smooth }, 0.04)
-        .to(part("io_cover", "io_ports", "vrm_heatsinks", "vrm", "socket", "ram_slots", "pcie_slots", "chipset_heatsink", "chipset", "pcb"), { open: 1, duration: 0.14, stagger: 0.034, ease: "power2.out" }, 0.08)
-        .to(pose, { yaw: 0.16, pitch: 0.7, zoom: 1.6, x: 0.35, y: 0.42, duration: 0.18, ease: smooth }, 0.54)
-        .to(pose, { yaw: -0.24, pitch: 1.12, zoom: 0.92, x: 0, y: 0, duration: 0.24, ease: smooth }, 0.76)
-        .to(part("pcb", "chipset", "chipset_heatsink", "pcie_slots", "ram_slots", "socket", "vrm", "vrm_heatsinks", "io_ports", "io_cover"), { open: 0, duration: 0.12, stagger: 0.011, ease: smooth }, 0.74);
-    },
-  },
 };

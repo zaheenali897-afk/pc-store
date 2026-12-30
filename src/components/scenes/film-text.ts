@@ -49,4 +49,21 @@ export const FILM_TEXT: Partial<Record<ModelName, FilmText>> = {
     ],
     closing: { cue: "0.94 1", heading: "Locked in place", button: "See processors" },
   },
+  motherboard: {
+    opening: "0 0.1",
+    before: [
+      { cue: "0.2 0.3", heading: "Low over the board", body: "Graphics cards and other expansion cards plug into the long slots." },
+      { cue: "0.345 0.45", heading: "Socket and memory", body: "Memory sits beside the processor, so signals have a short way to go." },
+    ],
+    apart: { cue: "0.585 0.69", heading: "Layer by layer", body: "Metal covers carry heat away from the parts that work hardest." },
+    labels: [
+      { parts: "io_cover", label: "Rear port cover" },
+      { parts: "vrm_heatsinks", label: "Power heatsinks" },
+      { parts: "chipset_heatsink", label: "Lower heatsinks" },
+      { parts: "pcie_slots", label: "Card slots" },
+      { parts: "pcb", label: "Circuit board" },
+    ],
+    after: [{ cue: "0.745 0.82", heading: "Power delivery", body: "These small blocks help turn the power supply's voltage into the much lower one a processor needs." }],
+    closing: { cue: "0.935 1", heading: "Everything in place", button: "See motherboards" },
+  },
 };

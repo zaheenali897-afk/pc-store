@@ -8,6 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { cpuFilm } from "@/components/scenes/cpu-film";
+import { motherboardFilm } from "@/components/scenes/motherboard-film";
 import { gpuFilm } from "@/components/scenes/gpu-film";
 import { Lens, type LensState } from "@/components/scenes/lens";
 import { forced } from "@/components/scenes/stage";
@@ -35,17 +36,21 @@ export type FilmScript = {
   labels: Span;
   /** When the layers separate and when they are back together, and how far each one goes. */
   apart: { open: Span; close: Span };
+  /** How much later each layer starts than the one listed before it. The last to leave is the first to return. */
+  stagger?: number;
   layers: Record<string, Point>;
   /** Everything else that moves, in order: each one carries the result of the ones before. */
   moves: Move[];
   spin: string[];
   /** Materials that light up from inside, and the light they give off. */
   glow?: { materials: Record<string, string>; at: Point; open: Span; close: Span };
+  /** Lamps that each pass low over the product once. They take turns, so one light does the work. */
+  sweeps?: { from: Point; to: Point; during: Span; power: number }[];
   /** For a product that lies flat and travels: the studio stays with the camera, with a soft light above that shows in level metal. */
   follow?: boolean;
 };
 
-const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm };
+const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm, motherboard: motherboardFilm };
 
 const ramp = (value: number, [from, to]: Span) => THREE.MathUtils.smootherstep(value, from, to);
 
@@ -87,6 +92,7 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const root = useRef<THREE.Group>(null);
   const glowLight = useRef<THREE.PointLight>(null);
+  const sweepLight = useRef<THREE.PointLight>(null);
   const world = useThree((state) => state.scene);
   const rig = useRef<THREE.Group>(null);
   const progress = useRef(0);
@@ -94,6 +100,8 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
   const page = useRef<{ cues: { element: HTMLElement; from: number; to: number }[]; labels: { text: HTMLElement; line: SVGLineElement; parts: string[]; width: number }[]; labelsShown: Span }>(null);
 
   const { parts, shoot, glowing } = useMemo(() => {
+    const order = Object.keys(script.layers);
+    const late = script.stagger ?? 0;
     const glowing = new Set<THREE.MeshStandardMaterial>();
     const parts = files.flatMap(({ scene }) => scene.children).map((object) => {
       const bounds = new THREE.Box3();
@@ -109,7 +117,12 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         const angle = axis.length();
         return { move, shift: local(move.shift ?? [0, 0, 0]), pivot: local(move.pivot ?? [0, 0, 0]), angle, axis: axis.normalize() };
       });
-      return { object, corners, home: object.position.clone(), away: local(script.layers[object.name] ?? [0, 0, 0]), moves, spin: script.spin.includes(object.name) ? { angle: 0 } : null };
+      const rank = Math.max(0, order.indexOf(object.name));
+      const before = rank * late;
+      const after = (order.length - 1 - rank) * late;
+      const { open: [open, opened], close: [close, closed] } = script.apart;
+      const layer: { open: Span; close: Span } = { open: [open + before, opened - after], close: [close + after, closed - before] };
+      return { object, corners, layer, home: object.position.clone(), away: local(script.layers[object.name] ?? [0, 0, 0]), moves, spin: script.spin.includes(object.name) ? { angle: 0 } : null };
     });
     return { shoot: plotCamera(script.shots), parts, glowing: [...glowing] };
   }, [files, script]);
@@ -193,8 +206,8 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
       lamp.target.updateMatrixWorld();
     }
 
-    for (const { object, home, away, moves, spin } of parts) {
-      object.position.copy(home).addScaledVector(away, apart);
+    for (const { object, home, away, layer, moves, spin } of parts) {
+      object.position.copy(home).addScaledVector(away, amount(time, layer));
       object.quaternion.identity();
       let still = 1;
       if (spin) {
@@ -209,6 +222,12 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         object.position.sub(pivot).applyQuaternion(turn).add(pivot).addScaledVector(shift, done);
         object.quaternion.premultiply(turn);
       }
+    }
+    if (script.sweeps && sweepLight.current) {
+      const { from, to, during, power } = script.sweeps.find((sweep) => time < sweep.during[1]) ?? script.sweeps[0];
+      const passed = THREE.MathUtils.clamp((time - during[0]) / (during[1] - during[0]), 0, 1);
+      sweepLight.current.position.set(...from).lerp(point.set(...to), passed);
+      sweepLight.current.intensity = Math.sin(passed * Math.PI) * power;
     }
     root.current?.children.forEach((prop, index) => { prop.visible = time >= (script.props[index].from ?? 0); });
     if (script.glow && glowLight.current) {
@@ -260,6 +279,7 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         {files.map(({ scene }, index) => <group key={script.props[index].file} position={local(script.props[index].at ?? [0, 0, 0])}><primitive object={scene} /></group>)}
       </group>
       {script.glow && <pointLight ref={glowLight} position={script.glow.at} color="#ff9a4d" intensity={0} distance={4} />}
+      {script.sweeps && <pointLight ref={sweepLight} color="#ffd9b0" intensity={0} distance={5} />}
       <group ref={rig}>
         <directionalLight position={[-3, 5, 4]} userData-power={0.9} color="#fff3e6" castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.012}>
           <orthographicCamera attach="shadow-camera" args={[-2.4, 2.4, 2.4, -2.4, 0.5, 14]} />
