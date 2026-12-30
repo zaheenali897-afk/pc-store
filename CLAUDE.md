@@ -44,7 +44,7 @@ Next.js 16, React 19, TypeScript, Tailwind 4 · React Three Fiber, Drei, GSAP, L
 ## 3D and speed
 
 - 3D must never block shopping. Every scene needs a still image for slow phones, reduced motion and no WebGL.
-- The six homepage models follow the owner's reference photos of real products, at the owner's request. Maker and product names are plain text. Do not add a maker's logo artwork, and do not publish the photos, unless the maker has given permission.
+- The six homepage models follow the owner's reference photos of real products, at the owner's request. Maker and product names are plain text. Do not add a maker's logo artwork to a model unless the maker has given permission. The owner confirmed the right to use the product photos (December 2026), except the graphics card ones, which wait for an answer. Only crop or resize a product photo, and never use one with a watermark.
 - Aim for GLB files under 1 MB each and a main page that loads in 2.5 seconds on a mid-range phone.
 
 ## Skills

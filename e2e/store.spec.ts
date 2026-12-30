@@ -78,11 +78,14 @@ test("search, filters and sorting work and keep their own address", async ({ pag
 });
 
 test("a guest chooses an option, changes the cart, orders and tracks the order", async ({ page, browser }) => {
-  await page.goto("/products/sample-lightweight-mouse");
+  await page.goto("/products/sample-compact-mechanical-keyboard");
   const picture = page.getByRole("button", { name: "Zoom in" }).locator("img");
   const before = await picture.getAttribute("src");
-  await page.getByText("Cyan light", { exact: true }).click();
+  await page.getByRole("button", { name: "Show picture 2 of 2" }).click();
   await expect(picture).not.toHaveAttribute("src", before!);
+
+  await page.goto("/products/sample-lightweight-mouse");
+  await page.getByText("Cyan light", { exact: true }).click();
   await expect(page.getByText("SKU DEMO-MOU-CYN")).toBeVisible();
   await page.getByLabel("Quantity").fill("2");
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();

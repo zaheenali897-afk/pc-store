@@ -93,9 +93,11 @@ export default async function HomePage() {
               const picture = imageId ? mediaUrl(imageId) : scene && `/scenes/${scene.model}-whole.webp`;
               return (
                 <li key={slug}>
-                  <Link href={`/shop/${slug}`} className="studio group relative block aspect-square overflow-hidden outline-1 -outline-offset-1 outline-line hover:outline-accent sm:aspect-16/10">
-                    {picture && <Image src={picture} alt="" fill sizes="(min-width: 1024px) 27rem, 50vw" className="object-contain px-3 pb-10 pt-3 transition-transform duration-500 group-hover:scale-106 sm:px-6 sm:pb-12 sm:pt-5" />}
-                    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ground/85 px-4 pb-4 pt-10 text-base font-semibold [font-stretch:112%] sm:px-6 sm:pb-5 sm:text-2xl">{name}</span>
+                  <Link href={`/shop/${slug}`} className="studio group flex h-full flex-col outline-1 -outline-offset-1 outline-line hover:outline-accent">
+                    <span className="relative block aspect-4/3 overflow-hidden">
+                      {picture && <Image src={picture} alt="" fill sizes="(min-width: 1024px) 27rem, 50vw" className="object-contain transition-transform duration-500 group-hover:scale-106" />}
+                    </span>
+                    <span className="px-4 py-3 text-base font-semibold [font-stretch:112%] sm:px-6 sm:py-4 sm:text-2xl">{name}</span>
                   </Link>
                 </li>
               );

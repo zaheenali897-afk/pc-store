@@ -32,7 +32,7 @@ export function ProductCard({ product, currency, priority = false }: { product: 
         <div className="studio relative aspect-4/3 overflow-hidden">
           {image ? (
             <ViewTransition name={`product-${slug}`} share="product" default="none">
-              <Image src={mediaUrl(image.id)} alt={image.alt} fill sizes="(min-width: 1024px) 28rem, (min-width: 640px) 45vw, 92vw" priority={priority} className="object-contain p-6 transition-transform duration-500 group-hover:scale-106" />
+              <Image src={mediaUrl(image.id)} alt={image.alt} fill sizes="(min-width: 1024px) 28rem, (min-width: 640px) 45vw, 92vw" priority={priority} className="object-contain transition-transform duration-500 group-hover:scale-106" />
             </ViewTransition>
           ) : (
             <p className="grid h-full place-items-center text-sm text-muted">No photo yet</p>

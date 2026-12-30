@@ -43,10 +43,12 @@ export async function ProductListing({ category: params, searchParams, search = 
         {[{ slug: "", name: "Everything", imageId: null }, ...categories].map((item) => {
           const current = !search && item.slug === (slug ?? "");
           return (
-            <Link key={item.slug} href={`/shop${item.slug && `/${item.slug}`}`} aria-current={current ? "page" : undefined} className={`studio group relative flex h-28 w-36 shrink-0 items-end px-3 pb-2 text-sm font-semibold outline-1 -outline-offset-1 hover:outline-accent sm:h-32 xl:w-auto ${current ? "outline-2 outline-accent" : "outline-line"}`}>
-              {item.imageId && <Image src={mediaUrl(item.imageId)} alt="" fill sizes="11rem" className="object-contain px-3 pb-8 pt-2 transition-transform duration-500 group-hover:scale-106" />}
-              {!item.imageId && !item.slug && <span aria-hidden="true" className="absolute left-3 top-2 text-3xl font-bold [font-stretch:120%]">All</span>}
-              <span className="relative">{item.name}</span>
+            <Link key={item.slug} href={`/shop${item.slug && `/${item.slug}`}`} aria-current={current ? "page" : undefined} className={`studio group relative flex w-36 shrink-0 flex-col text-sm font-semibold outline-1 -outline-offset-1 hover:outline-accent xl:w-auto ${current ? "outline-2 outline-accent" : "outline-line"}`}>
+              <span className="relative block aspect-4/3 overflow-hidden">
+                {item.imageId && <Image src={mediaUrl(item.imageId)} alt="" fill sizes="11rem" className="object-contain transition-transform duration-500 group-hover:scale-106" />}
+                {!item.imageId && !item.slug && <span aria-hidden="true" className="absolute left-3 top-2 text-3xl font-bold [font-stretch:120%]">All</span>}
+              </span>
+              <span className="px-3 py-2">{item.name}</span>
             </Link>
           );
         })}

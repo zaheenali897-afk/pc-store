@@ -71,7 +71,7 @@ test("staff runs the whole store, and nobody else can", async ({ page, browser }
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByText("Enter an amount such as 49.90")).toBeVisible();
   await page.getByLabel("Price (USD)", { exact: true }).fill("120.50");
-  await page.locator('input[type="file"][multiple]').setInputFiles(["prisma/demo/cpu-whole.webp", "prisma/demo/cpu-close.webp"]);
+  await page.locator('input[type="file"][multiple]').setInputFiles(["prisma/demo/keyboard.webp", "prisma/demo/keyboard-angle.webp"]);
   await expect(page.getByAltText("Chosen picture")).toHaveCount(2);
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
@@ -163,11 +163,11 @@ test("staff runs the whole store, and nobody else can", async ({ page, browser }
   await page.goto("/admin/media", { waitUntil: "networkidle" });
   await page.locator('input[type="file"][multiple]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("<svg onload=alert(1)>") });
   await expect(page.getByText("photo.png is not a picture we can read.")).toBeVisible();
-  const card = page.locator("main li").filter({ hasText: "cpu-close" }).first();
+  const card = page.locator("main li").filter({ hasText: "keyboard-angle" }).first();
   await card.getByText("Edit", { exact: true }).click();
   await card.getByRole("button", { name: "Delete picture" }).click();
   await expect(card.getByText("This picture is in use")).toBeVisible();
-  await card.getByLabel("New file").setInputFiles("prisma/demo/ram-close.webp");
+  await card.getByLabel("New file").setInputFiles("prisma/demo/ram.webp");
   await card.getByRole("button", { name: "Replace picture" }).click();
   await shopper.goto(`/products/test-case-${mark}`);
   await expect(shopper.getByRole("button", { name: "Show picture 2 of 2" }).locator("img")).toHaveJSProperty("complete", true);

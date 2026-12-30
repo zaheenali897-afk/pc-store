@@ -42,7 +42,7 @@ export function BuyBox({ slug, name, variants, images, currency, demo, intro, ch
                 setZoom(`${((event.clientX - box.left) / box.width) * 100}% ${((event.clientY - box.top) / box.height) * 100}%`);
               }}
             >
-              <Image src={mediaUrl(current.id)} alt={current.alt || name} fill priority quality={75} sizes={zoom ? "200vw" : "(min-width: 1024px) 48rem, 100vw"} className="object-contain p-6 transition-transform duration-200 sm:p-10" style={zoom ? { transform: "scale(2.4)", transformOrigin: zoom } : undefined} />
+              <Image src={mediaUrl(current.id)} alt={current.alt || name} fill priority quality={75} sizes={zoom ? "200vw" : "(min-width: 1024px) 48rem, 100vw"} className="object-contain transition-transform duration-200" style={zoom ? { transform: "scale(2.4)", transformOrigin: zoom } : undefined} />
             </button>
           </ViewTransition>
         ) : (
@@ -53,7 +53,7 @@ export function BuyBox({ slug, name, variants, images, currency, demo, intro, ch
             {gallery.map((image, index) => (
               <li key={image.id}>
                 <button type="button" onClick={() => { setPicture(index); setZoom(undefined); }} aria-label={`Show picture ${index + 1} of ${gallery.length}`} aria-current={index === picture} className="relative block h-18 w-24 studio opacity-60 hover:opacity-100 aria-[current=true]:opacity-100 aria-[current=true]:outline-2 aria-[current=true]:outline-accent">
-                  <Image src={mediaUrl(image.media.id)} alt="" fill sizes="6rem" className="object-contain p-1.5" />
+                  <Image src={mediaUrl(image.media.id)} alt="" fill sizes="6rem" className="object-contain" />
                 </button>
               </li>
             ))}

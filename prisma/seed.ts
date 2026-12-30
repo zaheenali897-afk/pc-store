@@ -26,6 +26,17 @@ async function picture(file: string, alt: string) {
   return id;
 }
 
+/** Gives a sample product its pictures, and its category the first one. */
+async function showPictures(productId: string, categoryId: string, name: string, files: string[]) {
+  const ids: string[] = [];
+  for (const [index, file] of files.entries()) ids.push(await picture(file, `${name}${index ? ", another view" : ""}`));
+  await db.$transaction([
+    db.productImage.deleteMany({ where: { productId } }),
+    db.productImage.createMany({ data: ids.map((mediaId, position) => ({ productId, mediaId, position })) }),
+    db.category.updateMany({ where: { id: categoryId, OR: [{ imageId: null }, { image: { folder: "Samples" } }] }, data: { imageId: ids[0] } }),
+  ]);
+}
+
 if ((await db.product.count()) === 0) {
   const brand = await db.brand.upsert({
     where: { slug: "sample-hardware" },
@@ -33,26 +44,27 @@ if ((await db.product.count()) === 0) {
     create: { slug: "sample-hardware", name: "Sample hardware", description: "This is not a real brand. It holds the sample products until you add your own." },
   });
 
-  for (const { model, category: slug, sku, price, stock, lights, specs, ...product } of products) {
+  for (const { pictures, category: slug, sku, price, stock, lights, specs, ...product } of products) {
     const category = await db.category.findUniqueOrThrow({ where: { slug } });
     const { id: productId } = await db.product.create({
       data: { ...product, specs: specs.map(([name, value]) => ({ name, value })), active: true, isDemo: true, categoryId: category.id, brandId: brand.id },
     });
-    const options = lights ? [["Blue light", "", "BLU"], ["Cyan light", "-cyan", "CYN"]] : [["Standard", "", "STD"]];
-    let position = 0;
-    for (const [index, [name, suffix, code]] of options.entries()) {
-      const variant = await db.variant.create({ data: { productId, name, sku: `${sku}-${code}`, price: price + index * 1000, stock: Math.ceil(stock / (index + 1)), position: index } });
-      const files = suffix ? [`${model}${suffix}`, `${model}${suffix}-close`] : [`${model}-whole`, `${model}-close`];
-      for (const file of files) {
-        const alt = `${product.name}${lights ? ` with ${name.toLowerCase()}` : ""}${file.endsWith("close") ? ", from another angle" : ""}`;
-        await db.productImage.create({ data: { productId, variantId: variant.id, mediaId: await picture(file, alt), position: position++ } });
-      }
+    const options = lights ? [["Blue light", "BLU"], ["Cyan light", "CYN"]] : [["Standard", "STD"]];
+    for (const [index, [name, code]] of options.entries()) {
+      await db.variant.create({ data: { productId, name, sku: `${sku}-${code}`, price: price + index * 1000, stock: Math.ceil(stock / (index + 1)), position: index } });
     }
-    const apart = await picture(`${model}-apart`, `${product.name} taken apart, showing its layers`);
-    await db.productImage.create({ data: { productId, mediaId: apart, position: position++ } });
-    await db.category.updateMany({ where: { id: category.id, imageId: null }, data: { imageId: await picture(`${model}-close`, "") } });
+    await showPictures(productId, category.id, product.name, pictures);
   }
   console.log(`Added ${products.length} sample products.`);
+}
+
+// A sample added earlier moves to the photos above, with the text that fits them. Pictures added in the admin stay.
+for (const { slug, name, summary, description, specs, pictures } of products) {
+  const old = await db.product.findFirst({ where: { slug, isDemo: true }, include: { images: { include: { media: true } } } });
+  if (!old || old.images.some(({ media }) => media.folder !== "Samples") || pictures.every((file) => old.images.some(({ media }) => media.name === file))) continue;
+  await showPictures(old.id, old.categoryId, name, pictures);
+  await db.product.update({ where: { id: old.id }, data: { name, summary, description, specs: specs.map(([label, value]) => ({ name: label, value })) } });
+  console.log(`Updated ${name}.`);
 }
 
 // New sample pictures replace the old ones in place. Every picture gets a new id, because addresses are cached for good.
