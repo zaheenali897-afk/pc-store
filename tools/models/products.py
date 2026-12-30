@@ -428,7 +428,7 @@ def mouse():
     slot = Polygon([(-0.050, 0.44), (0.050, 0.44), (0.050, 0.235), (-0.050, 0.235)])
     strip = Polygon([(-0.046, 0.235), (0.046, 0.235), (0.028, -0.150), (-0.028, -0.150)])
     notch = Polygon([(-0.066, 0.70), (0.066, 0.70), (0.066, 0.44), (-0.066, 0.44)])
-    nose = Polygon([(-0.066, 0.52), (-0.040, 0.545), (0.040, 0.545), (0.066, 0.52), (0.056, 0.40), (0.030, 0.42), (-0.030, 0.42), (-0.056, 0.40)])
+    nose = Polygon([(-0.066, 0.52), (-0.040, 0.545), (0.040, 0.545), (0.066, 0.52), (0.060, 0.456), (-0.060, 0.456)])
     side = both([(0.33, 0.150), (0.33, 0.062), (0.165, -0.022), (0.150, 0.020)])
     claw = both([(0.118, -0.200), (0.158, -0.232), (0.170, -0.275), (0.170, -0.345), (0.118, -0.372), (0.090, -0.350), (0.128, -0.318), (0.128, -0.262), (0.100, -0.232)])
     hook = both([(0.108, -0.392), (0.138, -0.392), (0.152, -0.430), (0.226, -0.470), (0.208, -0.500), (0.118, -0.462)])
@@ -496,12 +496,35 @@ def mouse():
     for i in range(18):
         card.box((-0.15 + (i % 6) * 0.055, (-0.085, -0.23, 0.10)[i // 6], 0.044), (0.020, 0.011, 0.010), m["ceramic"], 0, segments=1)
     for i, (x, y) in enumerate(((0, 0.10), (0.12, 0.05), (-0.12, 0.05), (0.13, -0.22), (-0.13, -0.22))):
-        card.cyl((x, y - 0.02 * (i == 0), 0.060), 0.016, 0.040, glow, 16, uv=lambda co, n: (0.5, 0.3))
+        spot = y + 0.085 * (i == 0)
+        flat = lambda co, n: (0.5, 0.3)
+        card.box((x, spot, 0.044), (0.042, 0.036, 0.010), m["white"], 0.003)
+        card.cyl((x, spot, 0.055), 0.0145, 0.014, glow, 24, bevel=0, uv=flat)
+        card.cyl((x, spot, 0.0655), 0.0145, 0.007, glow, 24, r2=0.0095, bevel=0.0015, uv=flat)
+    # Parts a small board like this needs: a tall capacitor, a crystal, loose resistors and the plug for the cable.
+    card.cyl((-0.135, 0.17, 0.062), 0.022, 0.044, m["gloss"], 28, bevel=0.003)
+    card.cyl((-0.135, 0.17, 0.0845), 0.0185, 0.002, m["alu"], 28, bevel=0.0006)
+    card.prism(rounded(0.045, -0.115, 0.115, -0.090, 0.012), 0.040, 0.058, m["nickel"], bevel=0.002)
+    for i in range(14):
+        a, b = -0.165 + (i % 7) * 0.052, (-0.045, -0.250)[i // 7]
+        card.box((a, b, 0.0425), (0.010, 0.015, 0.006), m["chip"] if i % 3 else m["ceramic"], 0, segments=1)
+        for e in (-1, 1):
+            card.box((a, b + e * 0.009, 0.0420), (0.011, 0.004, 0.005), m["nickel"], 0, segments=1)
+    for k in range(4):
+        card.box((0.100 + k * 0.020, 0.140, 0.0725), (0.008, 0.026, 0.004), m["gold"], 0, segments=1)
+    for i, (cx, cy, reach) in enumerate(((-0.09, -0.15, 0.052), (0.09, -0.18, 0.036))):
+        for k in range(8 - 3 * i):
+            for e in (-1, 1):
+                card.box((cx + e * reach, cy - 0.033 + k * 0.0094 + 0.013 * i, 0.0425), (0.014, 0.0045, 0.004), m["nickel"], 0, segments=1)
     card.box((0.13, 0.14, 0.054), (0.10, 0.045, 0.034), m["white"], 0.004)
 
     sensor = Part("sensor", (0, 0, 0.13))
     sensor.box((0, 0.02, 0.058), (0.115, 0.15, 0.034), m["chip"], 0.004)
-    sensor.cyl((0, 0.02, 0.077), 0.030, 0.008, m["gold"], 32)
+    # The window over the light-sensitive chip, in its gold ring.
+    sensor.shape(Point(0, 0.02).buffer(0.034, 24).difference(Point(0, 0.02).buffer(0.026, 24)), 0.074, 0.0785, m["gold"], bevel=0.001)
+    sensor.cyl((0, 0.02, 0.0755), 0.0265, 0.003, m["gloss"], 48, bevel=0.0008)
+    sensor.box((0, 0.02, 0.0772), (0.017, 0.017, 0.0008), mat("die", (0.20, 0.24, 0.42), 1, 0.22), 0, segments=1)
+    sensor.cyl((-0.043, 0.080, 0.0752), 0.0045, 0.0008, m["white"], 16, bevel=0)
     sensor.cyl((0, 0.02, 0.016), 0.040, 0.030, mat("lens", (0.55, 0.75, 0.95), 0, 0.05, coat=1), 32)
     for i in range(8):
         for s in (-1, 1):
@@ -518,10 +541,10 @@ def mouse():
 
     wheel = Part("wheel", (0, 0.10, 0.62), (0, 0.335, 0.150))
     wheel.cyl((0, 0.335, 0.150), 0.104, 0.074, m["rubber"], 56, "X", bevel=0.014)
-    for i in range(26):
-        a = 2 * math.pi * i / 26
+    for i in range(34):
+        a = 2 * math.pi * i / 34
         for s in (-1, 1):
-            wheel.box((s * 0.018, 0.335 + 0.104 * math.cos(a), 0.150 + 0.104 * math.sin(a)), (0.026, 0.012, 0.010), m["gloss"], 0.002, segments=1, rot=("X", a + math.pi / 2))
+            wheel.box((s * 0.018, 0.335 + 0.104 * math.cos(a), 0.150 + 0.104 * math.sin(a)), (0.027, 0.0105, 0.011), m["rubber"], 0.0022, segments=2, rot=("X", a + math.pi / 2))
     for s in (-1, 1):
         wheel.cyl((s * 0.039, 0.335, 0.150), 0.070, 0.006, m["dark_alu"], 48, "X", bevel=0.001)
     wheel.cyl((0, 0.335, 0.150), 0.014, 0.17, m["nickel"], 16, "X", bevel=0.001)

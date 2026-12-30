@@ -4,7 +4,6 @@ import { subscribe } from "@/app/actions/newsletter";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { ProductGrid } from "@/components/product-card";
 import { FILM_TEXT } from "@/components/scenes/film-text";
-import { PARTS, type SceneModel } from "@/components/scenes/parts";
 import { SmoothScroll } from "@/components/scenes/smooth-scroll";
 import { Stage } from "@/components/scenes/stage";
 import { Stars } from "@/components/stars";
@@ -13,47 +12,6 @@ import { getSettings, type Settings } from "@/lib/settings";
 import { mediaUrl } from "@/lib/site";
 
 type SceneCopy = Settings["home"]["scenes"][number];
-
-type Side = "left" | "right";
-
-/** Where the text sits on wide screens, so the six products do not line up like a list. */
-const RISE = ["lg:bottom-[27svh]", "lg:bottom-[36svh]", "lg:bottom-[21svh]"];
-
-function Poster({ scene, className }: { scene: SceneCopy; className: string }) {
-  return (
-    <div className={`scene-poster absolute ${className}`}>
-      <Image src={scene.imageId ? mediaUrl(scene.imageId) : `/scenes/${scene.model}-apart.webp`} alt="" fill sizes="(min-width: 1024px) 64vw, 100vw" className="object-contain p-4 lg:p-12" />
-    </div>
-  );
-}
-
-function Scene({ scene, side, rise }: { scene: SceneCopy; side: Side; rise: string }) {
-  const parts = PARTS[scene.model as SceneModel];
-  return (
-    <section className="scene" aria-labelledby={`scene-${scene.model}`}>
-      <div className="scene-view">
-        <Poster scene={scene} className={`inset-x-0 top-0 h-[58%] lg:h-full ${side === "left" ? "lg:right-[36%]" : "lg:left-[36%]"}`} />
-        <div className="scene-labels pointer-events-none absolute inset-0 text-sm" aria-hidden="true">
-          <svg className="absolute inset-0 size-full">
-            {parts.map((part) => <line key={part.mesh} data-line={part.mesh} stroke="var(--muted)" strokeOpacity="0.7" className="opacity-0 transition-opacity duration-300" />)}
-          </svg>
-          {parts.map((part) => <span key={part.mesh} data-label={part.mesh} className="absolute left-0 top-0 whitespace-nowrap leading-6 opacity-0 transition-opacity duration-300">{part.label}</span>)}
-        </div>
-        <div className={`wrap-page absolute inset-x-0 bottom-0 pb-10 sm:pb-16 ${rise}`}>
-          <div className={`max-w-md ${side === "left" ? "lg:ml-auto" : ""}`}>
-          <h2 id={`scene-${scene.model}`} className="text-4xl sm:text-5xl lg:text-6xl">{scene.heading}</h2>
-          <p className="mt-4 text-muted sm:text-lg">{scene.body}</p>
-          <div className="scene-parts mt-4 text-sm">
-            <h3 className="sr-only">Parts shown</h3>
-            <ul className="flex flex-wrap gap-x-5 gap-y-1">{parts.map((part) => <li key={part.mesh}>{part.label}</li>)}</ul>
-          </div>
-          {scene.href && <Link href={scene.href} className="button-quiet mt-6">See what we stock</Link>}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 function FilmPoster({ name, imageId, priority = false }: { name: string; imageId?: string; priority?: boolean }) {
   if (imageId) return <Image src={mediaUrl(imageId)} alt="" fill priority={priority} sizes="100vw" className="object-contain" />;
@@ -69,7 +27,7 @@ function FilmPoster({ name, imageId, priority = false }: { name: string; imageId
 
 /** One pinned film. The first one opens the page, so it carries the page's headline. */
 function FilmScene({ scene, home }: { scene: SceneCopy; home?: Settings["home"] }) {
-  const { opening, before = [], apart, labels, after, closing } = FILM_TEXT[scene.model]!;
+  const { opening, before = [], apart, labels, after, closing } = FILM_TEXT[scene.model];
   const caption = "film-caption text-3xl sm:text-4xl lg:text-5xl";
   const big = "text-[clamp(2.2rem,min(7vw,11svh),6.5rem)] font-bold leading-[0.96]";
   return (
@@ -110,10 +68,9 @@ export default async function HomePage() {
   const [settings, categories, featured, reviews] = await Promise.all([getSettings(), getCategories(), getFeatured(), getRecentReviews()]);
   const { home, promotions, store } = settings;
   const shown = home.scenes.filter((scene) => scene.visible);
-  // The graphics card opens the page. The other films come after the featured parts, then the products without a film yet.
+  // The graphics card opens the page. The other films come after the featured parts.
   const first = shown.find((scene) => scene.model === "gpu");
-  const films = shown.filter((scene) => scene !== first && FILM_TEXT[scene.model]);
-  const scenes = shown.filter((scene) => !FILM_TEXT[scene.model]);
+  const films = shown.filter((scene) => scene !== first);
   const offers = promotions.items.filter((item) => item.visible);
   const section = "wrap-page mt-24 sm:mt-32";
   const heading = "text-3xl sm:text-5xl";
@@ -166,19 +123,13 @@ export default async function HomePage() {
           </section>
         )}
 
-        {films.length + scenes.length > 0 && (
+        {films.length > 0 && (
           <div id="inside" className={`${section} relative scroll-mt-24`}>
             <h2 className={heading}>Look inside</h2>
             <p className="mt-4 max-w-prose text-muted sm:text-lg">Scroll to take each product apart. These 3D views are our own. Product names belong to their makers, and the layers inside are simplified.</p>
           </div>
         )}
       {films.map((scene) => <Stage key={scene.model}><FilmScene scene={scene} /></Stage>)}
-      <Stage>
-        {scenes.map((scene, index) => {
-          const side = index % 2 ? "right" : "left";
-          return <div key={scene.model} data-scene={scene.model} data-side={side}><Scene scene={scene} side={side} rise={RISE[index % RISE.length]} /></div>;
-        })}
-      </Stage>
 
       {home.reasons.length > 0 && (
         <section className={`${section} grid gap-10 lg:grid-cols-[1fr_1.4fr]`} aria-labelledby="reasons">

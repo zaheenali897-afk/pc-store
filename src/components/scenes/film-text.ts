@@ -13,7 +13,7 @@ type FilmText = {
   closing: { cue: string; heading: string; button: string };
 };
 
-export const FILM_TEXT: Partial<Record<ModelName, FilmText>> = {
+export const FILM_TEXT: Record<ModelName, FilmText> = {
   gpu: {
     opening: "0 0.06",
     apart: { cue: "0.21 0.345", heading: "", body: "" },
@@ -98,5 +98,19 @@ export const FILM_TEXT: Partial<Record<ModelName, FilmText>> = {
     ],
     after: [{ cue: "0.69 0.795", heading: "One switch", body: "The keycap pushes the red stem down. The spring pushes it back up." }],
     closing: { cue: "0.94 1", heading: "Every key back", button: "See keyboards" },
+  },
+  mouse: {
+    opening: "0 0.1",
+    before: [{ cue: "0.43 0.535", heading: "Scroll wheel", body: "It turns in small steps, and each one moves the page." }],
+    apart: { cue: "0.63 0.725", heading: "Under the shell", body: "A clear guide carries light from the board to the gaps in the shell." },
+    labels: [
+      { parts: "shell button_left button_right", label: "Shell" },
+      { parts: "frame", label: "Light guide" },
+      { parts: "sensor", label: "Sensor" },
+      { parts: "pcb", label: "Circuit board" },
+      { parts: "base", label: "Base" },
+    ],
+    after: [{ cue: "0.785 0.88", heading: "The sensor", body: "It takes picture after picture of the desk, and compares them to see how far you moved." }],
+    closing: { cue: "0.95 1", heading: "Ready to move", button: "See mice" },
   },
 };

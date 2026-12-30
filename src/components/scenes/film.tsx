@@ -9,6 +9,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { cpuFilm } from "@/components/scenes/cpu-film";
 import { motherboardFilm } from "@/components/scenes/motherboard-film";
+import { mouseFilm } from "@/components/scenes/mouse-film";
 import { gpuFilm } from "@/components/scenes/gpu-film";
 import { keyboardFilm } from "@/components/scenes/keyboard-film";
 import { Lens, type LensState } from "@/components/scenes/lens";
@@ -62,7 +63,7 @@ export type FilmScript = {
   mirrors?: string[];
 };
 
-const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm, motherboard: motherboardFilm, ram: ramFilm, keyboard: keyboardFilm };
+const FILMS: Record<ModelName, FilmScript> = { gpu: gpuFilm, cpu: cpuFilm, motherboard: motherboardFilm, ram: ramFilm, keyboard: keyboardFilm, mouse: mouseFilm };
 
 /** Where each narrow lamp stands (across, and behind the camera), its width and its strength. */
 const STREAKS = [[-7.5, 8, 0.5, 2.2], [-4.6, 8, 1.3, 0.9], [-2.2, 8, 0.25, 2.6], [0.6, 8, 0.9, 0.8], [2.4, 8, 0.2, 2.4], [4.4, 8, 1.4, 1], [7.2, 8, 0.5, 2.2], [9, 4, 1.2, 0.9], [9, 1.6, 0.4, 2.2], [9, -0.6, 1.4, 0.9]] as const;
@@ -152,7 +153,11 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         if (!(child instanceof THREE.Mesh)) return;
         child.geometry.computeBoundingBox();
         bounds.union(child.geometry.boundingBox);
-        if (script.glow?.materials[child.material.name]) glowing.add(child.material);
+        if (script.glow?.materials[child.material.name]) {
+          glowing.add(child.material);
+          // Kept before the first frame can dim it.
+          child.material.userData.strength ??= child.material.emissiveIntensity;
+        }
         if (script.mirrors?.includes(child.material.name)) child.material.onBeforeCompile = softenGlare;
         if (script.backlight?.materials.includes(child.material.name)) child.material.onBeforeCompile = lightKeys;
       });
@@ -174,7 +179,6 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
 
   useEffect(() => {
     for (const material of glowing) {
-      material.userData.strength ??= material.emissiveIntensity;
       material.emissive.set(script.glow!.materials[material.name]);
       if (!script.glow!.flow || !material.emissiveMap) continue;
       material.emissiveMap.wrapS = THREE.MirroredRepeatWrapping;
@@ -377,7 +381,6 @@ export default function Film({ section, onTooSlow }: { section: HTMLElement; onT
     return () => watcher.disconnect();
   }, [section]);
 
-  if (!script) return null;
   return (
     <Canvas aria-hidden="true" shadows="percentage" dpr={[1, 1 + 0.5 * quality]} frameloop={inView ? "always" : "never"} camera={{ far: 40, fov: 28, position: [0, 0, 6] }} gl={{ alpha: false, antialias: false }} eventSource={section} eventPrefix="client" style={{ pointerEvents: "none" }}>
       <color attach="background" args={["#000"]} />
