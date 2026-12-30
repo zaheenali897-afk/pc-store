@@ -1,0 +1,54 @@
+{
+  "skills": {
+    "blender-core": {
+      "commit": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e",
+      "computedHash": "95809a2a55f80ee6d496dc4e8aa28ff398f5ba794bf5e957f58ff652958299aa",
+      "skillPath": "skills/blender-core/SKILL.md",
+      "source": "EL4CTEO/blender-skills",
+      "sourceType": "github"
+    },
+    "blender-export-pipelines": {
+      "commit": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e",
+      "computedHash": "e463c2e7088d8e816176afb0c217c624391982303370f6653ebdb46248234632",
+      "skillPath": "skills/blender-export-pipelines/SKILL.md",
+      "source": "EL4CTEO/blender-skills",
+      "sourceType": "github"
+    },
+    "blender-game-optimization": {
+      "commit": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e",
+      "computedHash": "03f9ab7e2364f3ccec2919afe77798be3905df1d1b558f0708804a9212c7009e",
+      "skillPath": "skills/blender-game-optimization/SKILL.md",
+      "source": "EL4CTEO/blender-skills",
+      "sourceType": "github"
+    },
+    "blender-hardsurface-modeling": {
+      "commit": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e",
+      "computedHash": "bd1bb7346f6c0c40cf15631e1df14fd2ffa4be789f04b1ec27fc390d91aaacf8",
+      "skillPath": "skills/blender-hardsurface-modeling/SKILL.md",
+      "source": "EL4CTEO/blender-skills",
+      "sourceType": "github"
+    },
+    "blender-lighting-lookdev": {
+      "commit": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e",
+      "computedHash": "92434d5a655cf974a9ab50367065e0df15ec63b4507000305dc38954a737b14b",
+      "skillPath": "skills/blender-lighting-lookdev/SKILL.md",
+      "source": "EL4CTEO/blender-skills",
+      "sourceType": "github"
+    },
+    "blender-pbr-materials": {
+      "commit": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e",
+      "computedHash": "b3c652ec0f627f6649d48f83f584862801b65a37a11bc592d7055cc0d88ed33d",
+      "skillPath": "skills/blender-pbr-materials/SKILL.md",
+      "source": "EL4CTEO/blender-skills",
+      "sourceType": "github"
+    },
+    "supply-chain-risk-auditor": {
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "computedHash": "8a15fe1e5cb75e02781bcf4d823a3ea32095c2e16c964c49182312f666aff866",
+      "skillPath": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
