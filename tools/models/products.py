@@ -241,6 +241,8 @@ def keyboard():
                 keys.append((label, (x + w / 2 - UNITS / 2) * PITCH, (2.5 - r) * PITCH - (0.02 if r else -0.02), w, r))
             x += w
     lights = [key_light(r, x / (UNITS * PITCH) + 0.5) for _, x, _, _, r in keys]
+    # One key is a set of parts of its own, detailed enough to open in front of the camera.
+    solo = next(i for i, key in enumerate(keys) if key[0] == "G")
     half_w, half_h = UNITS / 2 * PITCH + 0.045, 3 * PITCH + 0.075
     keycap = mat("keycap", (0.010, 0.0105, 0.012), 0, 0.66, normal=grain(), bump=0.5, glow_image=legend_atlas(list(zip([k[0] for k in keys], lights))), strength=1.1)
     # Each key has its own pool of light, brightest over its lamp.
@@ -271,7 +273,7 @@ def keyboard():
 
     card = Part("pcb", (0, 0, -0.10))
     w, h = half_w - 0.05, half_h - 0.05
-    card.prism(rounded(-w, -h, w, h, 0.02), -0.102, -0.086, board_material(21), planar=(-w, -w, w, w), bevel=0.002)
+    card.prism(rounded(-w, -h, w, h, 0.02), -0.102, -0.086, board_material(21, size=(512, 512)), planar=(-w, -w, w, w), bevel=0.002)
     for _, x, y, _, _ in keys:
         card.box((x, y + 0.05, -0.083), (0.034, 0.028, 0.008), m["white"], 0, segments=1)
     card.box((-1.18, h - 0.02, -0.07), (0.09, 0.075, 0.032), m["nickel"], 0.01)
@@ -306,46 +308,88 @@ def keyboard():
     base, springs, stems = Part("switches", (0, 0, 0.44)), Part("springs", (0, 0, 0.74)), Part("stems", (0, 0, 0.98))
     stem = mat("stem", (0.50, 0.012, 0.010), 0, 0.35)
     clear = mat("switch_top", (0.16, 0.17, 0.19), 0, 0.18, coat=0.6)
-    for _, x, y, _, _ in keys:
+    for i, (_, x, y, _, _) in enumerate(keys):
+        if i == solo:
+            continue
         base.box((x, y, -0.045), (0.138, 0.138, 0.055), m["plastic"], 0.006, segments=1)
         base.box((x, y, 0.012), (0.150, 0.150, 0.062), clear, 0.008, segments=1, taper=(0.78, 0.78))
-        turns = [(x + 0.021 * math.cos(a), y + 0.021 * math.sin(a), -0.045 + 0.095 * a / (2 * math.pi * 5)) for a in (2 * math.pi * k / 7 for k in range(36))]
+        turns = [(x + 0.021 * math.cos(a), y + 0.021 * math.sin(a), -0.045 + 0.095 * a / (2 * math.pi * 4)) for a in (2 * math.pi * k / 5 for k in range(21))]
         springs.tube(turns, 0.0035, m["nickel"], 3)
         stems.box((x, y, 0.036), (0.070, 0.058, 0.030), stem, 0.004, segments=1)
         stems.box((x, y, 0.066), (0.041, 0.012, 0.036), stem, 0)
         stems.box((x, y, 0.066), (0.012, 0.041, 0.036), stem, 0)
 
+    def cap(part, i, fine=False):
+        _, x, y, width, r = keys[i]
+        size = (width * PITCH - 0.012, PITCH - 0.012)
+        tx, ty = size[0] - 0.052, size[1] - 0.050
+        cx, cy = (i % 10 + 0.5) / 10, 1 - (i // 10 + 0.5) / 10
+
+        def uv(co, n):
+            if n.z > 0.6:
+                return (cx + max(-0.041, min(0.041, co.x / 1.35)), cy + max(-0.041, min(0.041, co.y / 1.35)))
+            return (cx, cy - 0.0488 + 0.0068 * max(0, min(1, (co.z + 0.013) / 0.088)))
+
+        def shell(u, v):
+            """A dished top, then a tapered skirt."""
+            px, py = 2 * u - 1, 2 * v - 1
+            edge = max(abs(px), abs(py))
+            if edge > 0.70:
+                t = (edge - 0.70) / 0.30
+                sx, sy = tx / 2 + (size[0] - tx) / 2 * t, ty / 2 + (size[1] - ty) / 2 * t
+                return (px / edge * sx, py / edge * sy, 0.075 - 0.088 * t ** 0.85)
+            qx, qy = px / 0.70, py / 0.70
+            return (qx * tx / 2, qy * ty / 2, 0.079 - (0.0 if width > 2.8 else 0.010 * (1 - qx * qx)))
+
+        def smooth(u, v):
+            """The same form with rounded edges, drawn in rings from the middle outwards."""
+            a = 2 * math.pi * (u % 1)
+            px, py = (math.copysign(abs(f) ** 0.2, f) if abs(f) > 1e-9 else 0 for f in (math.cos(a), math.sin(a)))
+            turn = 0.006
+            top, bend, side = min(1, v / 0.4), max(0, min(1, (v - 0.4) / 0.3)) * math.pi / 2, max(0, (v - 0.7) / 0.3)
+            sx, sy = ((t / 2 - turn) * top + turn * math.sin(bend) + (s - t) / 2 * side for t, s in ((tx, size[0]), (ty, size[1])))
+            dish = 0.010 * (1 - min(1, (px * sx / (tx / 2)) ** 2)) * (1 - side)
+            return (px * sx, py * sy, 0.079 - dish - turn * (1 - math.cos(bend)) - (0.092 - turn) * side)
+
+        tilt = Matrix.Rotation((2.6 - r) * 0.030, 4, "X")
+        form = (smooth, 72, 20) if fine else (shell, 7, 7)
+        part.sheet(*form, 0.011, keycap, uv=uv, weld=fine, matrix=Matrix.Translation((x, y, 0.085)) @ tilt)
+
     def caps(name, low, high, explode):
         part = Part(name, explode)
-        for i, (_, x, y, width, r) in enumerate(keys):
-            if not low <= x < high:
-                continue
-            size = (width * PITCH - 0.012, PITCH - 0.012)
-            tx, ty = size[0] - 0.052, size[1] - 0.050
-            cx, cy = (i % 10 + 0.5) / 10, 1 - (i // 10 + 0.5) / 10
-
-            def uv(co, n, cx=cx, cy=cy):
-                if n.z > 0.6:
-                    return (cx + max(-0.048, min(0.048, co.x / 1.35)), cy + max(-0.048, min(0.048, co.y / 1.35)))
-                return (0.999, 0.001)
-
-            def shell(u, v, size=size, tx=tx, ty=ty, width=width):
-                """A dished top, then a tapered skirt."""
-                px, py = 2 * u - 1, 2 * v - 1
-                edge = max(abs(px), abs(py))
-                if edge > 0.70:
-                    t = (edge - 0.70) / 0.30
-                    sx, sy = tx / 2 + (size[0] - tx) / 2 * t, ty / 2 + (size[1] - ty) / 2 * t
-                    return (px / edge * sx, py / edge * sy, 0.075 - 0.088 * t ** 0.85)
-                qx, qy = px / 0.70, py / 0.70
-                return (qx * tx / 2, qy * ty / 2, 0.079 - (0.0 if width > 2.8 else 0.010 * (1 - qx * qx)))
-
-            tilt = Matrix.Rotation((2.6 - r) * 0.030, 4, "X")
-            part.sheet(shell, 7, 7, 0.011, keycap, uv=uv, matrix=Matrix.Translation((x, y, 0.085)) @ tilt)
+        for i, key in enumerate(keys):
+            if low <= key[1] < high and i != solo:
+                cap(part, i)
         return part
 
+    _, x, y, _, _ = keys[solo]
+    square = lambda w, h, corner=0.010: rounded(x - w / 2, y - h / 2, x + w / 2, y + h / 2, corner, 4)
+    bowl, coil, plunger, lid, top_cap = (Part(name, (0, 0, lift)) for name, lift in (("key_base", 0.44), ("key_spring", 0.74), ("key_stem", 0.98), ("key_top", 1.10), ("key_cap", 1.54)))
+    bowl.prism(square(0.138, 0.138), -0.0725, -0.062, m["plastic"], bevel=0.002)
+    bowl.prism(square(0.138, 0.138), -0.0625, -0.004, m["plastic"], [square(0.112, 0.112, 0.006)[::-1]], bevel=0.002)
+    bowl.prism(square(0.154, 0.154), -0.0145, -0.002, m["plastic"], [square(0.112, 0.112, 0.006)[::-1]], bevel=0.002)
+    bowl.shape(Point(x, y).buffer(0.0145, 24).difference(Point(x, y).buffer(0.0095, 24)), -0.062, -0.022, m["plastic"], bevel=0.001)
+    bowl.box((x - 0.044, y + 0.020, -0.034), (0.004, 0.030, 0.056), m["copper"], 0.001)
+    bowl.box((x - 0.037, y + 0.020, -0.012), (0.004, 0.020, 0.030), m["gold"], 0.001, rot=("Y", 0.35))
+    turns = 6
+    coil.tube([(x + 0.021 * math.cos(a), y + 0.021 * math.sin(a), -0.058 + 0.074 * a / (2 * math.pi * turns)) for a in (2 * math.pi * k / 20 for k in range(20 * turns + 1))], 0.0028, m["nickel"], 8)
+    plunger.box((x, y, 0.020), (0.072, 0.060, 0.034), stem, 0.004)
+    for side in (-1, 1):
+        plunger.box((x + side * 0.039, y, 0.006), (0.010, 0.024, 0.050), stem, 0.002)
+    plunger.box((x - 0.030, y + 0.026, -0.008), (0.010, 0.010, 0.030), stem, 0.002)
+    plunger.box((x, y, 0.060), (0.041, 0.0125, 0.052), stem, 0.0015)
+    plunger.box((x, y, 0.060), (0.0125, 0.041, 0.052), stem, 0.0015)
+    plunger.cyl((x, y, -0.018), 0.0075, 0.050, stem, 20, bevel=0.002)
+    lid.prism(square(0.150, 0.150), -0.002, 0.034, clear, [square(0.128, 0.128, 0.006)[::-1]], bevel=0.003)
+    lid.prism(square(0.142, 0.142), 0.030, 0.043, clear, [square(0.080, 0.066, 0.004)[::-1]], bevel=0.003)
+    lid.box((x, y + 0.052, 0.0435), (0.040, 0.016, 0.004), m["white"], 0.001)
+    cap(top_cap, solo, True)
+    # Under the cap, a round post grips the cross on the stem.
+    top_cap.shape(Point(x, y).buffer(0.029, 32).difference(unary_union([box(x - 0.0215, y - 0.007, x + 0.0215, y + 0.007), box(x - 0.007, y - 0.0215, x + 0.007, y + 0.0215)])), 0.052, 0.150, keycap, bevel=0.0015, uv=lambda co, n: (0.999, 0.001))
+
     return [case, foam, card, rgb, plate, stabs, base, springs, stems, caps("keycaps_left", -9, -0.60, (-0.05, 0, 1.46)),
-            caps("keycaps_middle", -0.60, 0.60, (0, 0, 1.54)), caps("keycaps_right", 0.60, 9, (0.05, 0, 1.46))]
+            caps("keycaps_middle", -0.60, 0.60, (0, 0, 1.54)), caps("keycaps_right", 0.60, 9, (0.05, 0, 1.46)),
+            bowl, coil, plunger, lid, top_cap]
 
 
 # ---------- mouse ----------

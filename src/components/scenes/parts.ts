@@ -1,19 +1,10 @@
 import type { ModelName } from "@/lib/settings";
 
 /** Products that still have the older scene. The others have a film. */
-export type SceneModel = Exclude<ModelName, "gpu" | "cpu" | "motherboard" | "ram">;
+export type SceneModel = Exclude<ModelName, "gpu" | "cpu" | "motherboard" | "ram" | "keyboard">;
 
 /** Real part names shown on each model. `mesh` is the name inside the GLB file; `side` is where its label sits. */
 export const PARTS: Record<SceneModel, { mesh: string; label: string; side: -1 | 1 }[]> = {
-  keyboard: [
-    { mesh: "keycaps_right", label: "Keycaps", side: 1 },
-    { mesh: "stems", label: "Switch stems", side: -1 },
-    { mesh: "springs", label: "Springs", side: 1 },
-    { mesh: "switches", label: "Switch housings", side: -1 },
-    { mesh: "plate", label: "Metal plate", side: 1 },
-    { mesh: "pcb", label: "Circuit board and lights", side: -1 },
-    { mesh: "case", label: "Case", side: 1 },
-  ],
   mouse: [
     { mesh: "shell", label: "Shell", side: 1 },
     { mesh: "button_left", label: "Left button", side: 1 },

@@ -126,6 +126,10 @@ def legend_atlas(keys, cells=10):
             draw.text((x, y), label, fill=tint, font=font(size, 800, 112), anchor="mm")
         else:
             draw.rectangle([x - 16, y - 22, x + 16, y - 15], fill=tint)
+        # The foot of each cell colours the sides of the key, where the light from below spills over them.
+        for step in range(9):
+            shade, foot = 0.62 * (step / 8) ** 2, (i // cells + 1) * cell - 9 + step
+            draw.line([x - 58, foot, x + 58, foot], fill=tuple(int(255 * shade * c) for c in colour))
     return _image("legends", np.asarray(image) / 255)
 
 
@@ -315,13 +319,15 @@ class Part:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         return self._add(bm, material, **kw)
 
-    def sheet(self, fn, nu, nv, thickness, material, bevel=0.0, matrix=None, **kw):
-        """A curved panel from fn(u, v), given a real thickness."""
+    def sheet(self, fn, nu, nv, thickness, material, bevel=0.0, matrix=None, weld=False, **kw):
+        """A curved panel from fn(u, v), given a real thickness. `weld` joins the ends of a panel that goes all the way round."""
         bm = bmesh.new()
         grid = [[bm.verts.new(fn(u / nu, v / nv)) for v in range(nv + 1)] for u in range(nu + 1)]
         for u in range(nu):
             for v in range(nv):
                 bm.faces.new((grid[u][v], grid[u + 1][v], grid[u + 1][v + 1], grid[u][v + 1]))
+        if weld:
+            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thickness)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])

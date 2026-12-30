@@ -39,17 +39,19 @@ class LensPass extends Pass {
         void main() {
           float depth = depthAt(vUv);
           float own = spread(depth);
-          vec3 total = min(texture2D(tColor, vUv).rgb, vec3(14.0));
-          float weight = 1.0;
+          float weight = 0.35;
+          vec3 total = min(texture2D(tColor, vUv).rgb, vec3(14.0)) * weight;
           float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
           if (blur > 0.01) for (int i = 1; i < TAPS; i++) {
-            float radius = WIDEST * sqrt(float(i) / float(TAPS));
+            // Closer together near the middle, so a slight blur is smooth too; the outer ones count for more to make up for it.
+            float way = float(i) / float(TAPS);
+            float radius = WIDEST * way;
             float angle = float(i) * 2.39996 + turn;
             vec2 at = vUv + vec2(cos(angle) / aspect, sin(angle)) * radius;
             float there = depthAt(at);
             // Something sharp in front never picks up blur from behind it.
             float size = there > depth ? min(spread(there), own * 2.0) : spread(there);
-            float share = smoothstep(radius - 0.0012, radius + 0.0012, size);
+            float share = smoothstep(radius - 0.0012, radius + 0.0012, size) * 2.0 * way;
             total += min(texture2D(tColor, at).rgb, vec3(14.0)) * share;
             weight += share;
           }

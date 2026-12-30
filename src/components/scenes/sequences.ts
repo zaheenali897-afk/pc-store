@@ -20,23 +20,6 @@ const base: Pose = { pitch: 0, yaw: 0, roll: 0, zoom: 1, x: 0, y: 0 };
 
 /** Every product has its own choreography. Times run from 0 to 1 over the scroll distance. */
 export const SEQUENCES: Record<SceneModel, Sequence> = {
-  // Keys lift in a wave from left to right, then a low pass between the layers.
-  keyboard: {
-    scale: 1,
-    labels: "columns",
-    stand: 0,
-    start: { ...base, pitch: 0.86, yaw: 0.34, zoom: 0.98 },
-    play(timeline, pose, part) {
-      timeline
-        .to(part("keycaps_left", "keycaps_middle", "keycaps_right"), { open: 1, duration: 0.16, stagger: 0.05, ease: "power2.out" }, 0.04)
-        .to(part("stems", "springs", "switches", "stabilizers", "plate", "leds", "pcb", "foam", "case"), { open: 1, duration: 0.18, stagger: 0.015, ease: smooth }, 0.18)
-        .to(pose, { pitch: 0.42, yaw: -0.36, zoom: 0.86, y: -0.42, duration: 0.36, ease: smooth }, 0.08)
-        .to(pose, { pitch: 0.2, yaw: 0.16, zoom: 1.32, x: 0.55, y: -0.85, duration: 0.18, ease: smooth }, 0.52)
-        .to(pose, { pitch: 1.02, yaw: 0, zoom: 1, x: 0, y: 0, duration: 0.24, ease: smooth }, 0.76)
-        .to(part("case", "foam", "pcb", "leds", "plate", "stabilizers", "switches", "springs", "stems"), { open: 0, duration: 0.14, stagger: 0.006, ease: smooth }, 0.72)
-        .to(part("keycaps_left", "keycaps_middle", "keycaps_right"), { open: 0, duration: 0.12, stagger: 0.03, ease: "power3.in" }, 0.79);
-    },
-  },
   // The shell opens like a bonnet and one full turn carries the view over the sensor.
   mouse: {
     scale: 2.35,

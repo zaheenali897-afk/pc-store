@@ -83,4 +83,20 @@ export const FILM_TEXT: Partial<Record<ModelName, FilmText>> = {
     ],
     closing: { cue: "0.945 1", heading: "Both sticks in", button: "See RAM" },
   },
+  keyboard: {
+    opening: "0 0.1",
+    before: [{ cue: "0.195 0.305", heading: "Lit key by key", body: "A small lamp sits under every key, so each one can show its own colour." }],
+    apart: { cue: "0.4 0.505", heading: "Under the keys", body: "A metal plate holds every switch in line, and foam below it softens the sound." },
+    labels: [
+      { parts: "keycaps_left", label: "Keycaps" },
+      { parts: "stems", label: "Stems" },
+      { parts: "switches", label: "Switches" },
+      { parts: "plate", label: "Metal plate" },
+      { parts: "pcb", label: "Circuit board" },
+      { parts: "foam", label: "Foam" },
+      { parts: "case", label: "Case" },
+    ],
+    after: [{ cue: "0.69 0.795", heading: "One switch", body: "The keycap pushes the red stem down. The spring pushes it back up." }],
+    closing: { cue: "0.94 1", heading: "Every key back", button: "See keyboards" },
+  },
 };

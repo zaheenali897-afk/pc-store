@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { cpuFilm } from "@/components/scenes/cpu-film";
 import { motherboardFilm } from "@/components/scenes/motherboard-film";
 import { gpuFilm } from "@/components/scenes/gpu-film";
+import { keyboardFilm } from "@/components/scenes/keyboard-film";
 import { Lens, type LensState } from "@/components/scenes/lens";
 import { ramFilm } from "@/components/scenes/ram-film";
 import { forced } from "@/components/scenes/stage";
@@ -51,6 +52,8 @@ export type FilmScript = {
   spin: string[];
   /** Materials that light up from inside, and the light they give off. `flow` moves their colours along, in lengths per second. */
   glow?: { materials: Record<string, string>; at: Point; color: string; power: number; open: Span; close?: Span; flow?: number };
+  /** Lights that come on one key after another. Their glow maps hold ten keys to a row, in the order they light. For a while, `only` one stays bright. */
+  backlight?: { materials: string[]; keys: number; during: Span; power: number; only: { key: number; open: Span; close: Span } };
   /** Lamps that each pass low over the product once. They take turns, so one light does the work. */
   sweeps?: { from: Point; to: Point; during: Span; power: number }[];
   /** For a product that lies flat and travels: the studio stays with the camera, with a soft light above that shows in level metal. */
@@ -59,7 +62,7 @@ export type FilmScript = {
   mirrors?: string[];
 };
 
-const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm, motherboard: motherboardFilm, ram: ramFilm };
+const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm, motherboard: motherboardFilm, ram: ramFilm, keyboard: keyboardFilm };
 
 /** Where each narrow lamp stands (across, and behind the camera), its width and its strength. */
 const STREAKS = [[-7.5, 8, 0.5, 2.2], [-4.6, 8, 1.3, 0.9], [-2.2, 8, 0.25, 2.6], [0.6, 8, 0.9, 0.8], [2.4, 8, 0.2, 2.4], [4.4, 8, 1.4, 1], [7.2, 8, 0.5, 2.2], [9, 4, 1.2, 0.9], [9, 1.6, 0.4, 2.2], [9, -0.6, 1.4, 0.9]] as const;
@@ -70,6 +73,19 @@ const softenGlare: THREE.Material["onBeforeCompile"] = (shader) => {
     #ifdef USE_CLEARCOAT
       clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.6));
     #endif`);
+};
+
+/** How many keys are lit, and how brightly. Each key flares for a moment as it comes on. */
+const backlight = { keysLit: { value: 0 }, keyPower: { value: 1 }, onlyKey: { value: 0 }, othersOff: { value: 0 } };
+const lightKeys: THREE.Material["onBeforeCompile"] = (shader) => {
+  Object.assign(shader.uniforms, backlight);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("void main() {", "uniform float keysLit, keyPower, onlyKey, othersOff;\nvoid main() {")
+    .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      vec2 cell = floor(vEmissiveMapUv * 10.0);
+      float key = cell.y * 10.0 + cell.x;
+      float since = keysLit - key;
+      totalEmissiveRadiance *= keyPower * (abs(key - onlyKey) < 0.5 ? 1.0 : 1.0 - 0.88 * othersOff) * smoothstep(0.0, 1.0, since) * (1.0 + 1.5 * exp(-0.6 * max(since, 0.0)));`);
 };
 
 const ramp = (value: number, [from, to]: Span) => THREE.MathUtils.smootherstep(value, from, to);
@@ -138,6 +154,7 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         bounds.union(child.geometry.boundingBox);
         if (script.glow?.materials[child.material.name]) glowing.add(child.material);
         if (script.mirrors?.includes(child.material.name)) child.material.onBeforeCompile = softenGlare;
+        if (script.backlight?.materials.includes(child.material.name)) child.material.onBeforeCompile = lightKeys;
       });
       const corners = Array.from({ length: 8 }, (_, n) => new THREE.Vector3(n & 1 ? bounds.max.x : bounds.min.x, n & 2 ? bounds.max.y : bounds.min.y, n & 4 ? bounds.max.z : bounds.min.z));
       const moves = script.moves.filter((move) => move.parts.includes(object.name)).map((move) => {
@@ -256,6 +273,13 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         object.position.sub(pivot).applyQuaternion(turn).add(pivot).addScaledVector(shift, done);
         object.quaternion.premultiply(turn);
       }
+    }
+    if (script.backlight) {
+      const { keys, during: [first, last], power, only } = script.backlight;
+      backlight.keyPower.value = power;
+      backlight.onlyKey.value = only.key;
+      backlight.othersOff.value = amount(time, only);
+      backlight.keysLit.value = THREE.MathUtils.clamp((time - first) / (last - first), 0, 1) * (keys + 8);
     }
     if (script.sweeps && sweepLight.current) {
       const { from, to, during, power } = script.sweeps.find((sweep) => time < sweep.during[1]) ?? script.sweeps[0];
