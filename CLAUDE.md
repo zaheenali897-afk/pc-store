@@ -2,7 +2,7 @@
 
 An online store for gaming PC components. "PC store" is a working name.
 
-**Status: set up only.** There is no website code yet. Do not start building until the owner approves a plan.
+**Status: building.** The owner approved `docs/PLAN.md`. Work on one step at a time and wait for the owner before the next.
 
 ## Decisions still needed from the owner
 
@@ -14,7 +14,9 @@ An online store for gaming PC components. "PC store" is a working name.
 
 This project has its own repository, database, storage, hosting and secrets. Never read from, connect to, copy from or change the owner's other projects (Flame Theory, Crave House, HDIAMOND). Check the git remote before every push.
 
-## Planned stack
+## Stack
+
+Setup, commands and hosting are in `README.md`.
 
 Next.js 16, React 19, TypeScript, Tailwind 4 · React Three Fiber, Drei, GSAP, Lenis · Neon Postgres with Prisma 7 · Better Auth · Supabase Storage · Vitest and Playwright · Vercel. Payments are not chosen. Read the docs bundled with the installed Next.js version before writing Next.js code.
 

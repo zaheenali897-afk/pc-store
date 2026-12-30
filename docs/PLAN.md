@@ -1,6 +1,6 @@
 # Website plan
 
-**Status: waiting for the owner's approval.** No website code will be written before that.
+**Status: approved by the owner on 30 December 2026.** Step 1 is in progress. Each later step needs its own go-ahead.
 
 ## The aim
 

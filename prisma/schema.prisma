@@ -1,0 +1,17 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Category {
+  id       String @id @default(uuid(7)) @db.Uuid
+  slug     String @unique
+  name     String
+  position Int
+
+  @@map("category")
+}

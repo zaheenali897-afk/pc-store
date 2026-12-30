@@ -10,3 +10,4 @@ playwright-report/
 __pycache__/
 *.blend1
 /scratch/
+src/generated/
