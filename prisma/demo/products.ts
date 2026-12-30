@@ -2,11 +2,11 @@
  * Sample products. They describe the 3D models on the homepage, not stock you can buy,
  * and they disappear from the shop when the store is switched to live.
  */
-type Demo = { model: string; category: string; slug: string; name: string; sku: string; summary: string; description: string; price: number; compareAtPrice?: number; stock: number; lights?: true; featured: boolean; specs: [string, string][] };
+type Demo = { model: string; category: string; slug: string; name: string; sku: string; summary: string; description: string; price: number; stock: number; lights?: true; featured: boolean; specs: [string, string][] };
 
 export const products: Demo[] = [
   {
-    model: "gpu", category: "graphics-cards", slug: "sample-triple-fan-graphics-card", name: "Triple-fan graphics card", sku: "DEMO-GPU", price: 64900, compareAtPrice: 69900, stock: 6, featured: true,
+    model: "gpu", category: "graphics-cards", slug: "sample-triple-fan-graphics-card", name: "Triple-fan graphics card", sku: "DEMO-GPU", price: 64900, stock: 6, featured: true,
     summary: "A full-length card with three axial fans, a finned heatsink on copper heat pipes and a metal backplate.",
     description: "The cooler covers the whole card. Slanted metal panels sit on a black frame around the fans. They push air through the fin stack, and heat pipes carry the heat from the graphics chip out to the ends.\n\nThis sample is based on the 3D model from the homepage, so you can scroll there to see every layer.",
     specs: [["Cooling", "Three axial fans, fin stack and heat pipes"], ["Connector", "PCI Express x16 edge connector"], ["Backplate", "Metal"], ["Shroud", "Slanted metal panels on a black frame"]],

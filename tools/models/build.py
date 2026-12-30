@@ -104,29 +104,33 @@ def main():
     world.use_nodes = True
     next(n for n in world.node_tree.nodes if n.type == "BACKGROUND").inputs[0].default_value = (0.010, 0.016, 0.032, 1)
     scene.world = world
-    light("key", (-2.6, -2.4, 3.6), (2.4, 1.6), 210)
-    light("top", (0.6, 1.0, 4.2), (3.6, 0.7), 170, (0.86, 0.93, 1))
-    light("rim", (3.4, 1.8, 1.2), (0.5, 3.0), 150, (0.25, 0.52, 1))
-    light("fill", (1.6, -4.4, 1.4), (4.5, 0.9), 120, (0.80, 0.90, 1))
-    light("low", (-3.2, -1.6, -0.6), (0.5, 3.0), 45, (0.25, 0.55, 1))
+    light("key", (-2.6, -2.8, 3.4), (2.4, 1.6), 260, (0.72, 0.86, 1))
+    light("top", (0.6, 1.0, 4.2), (3.6, 0.7), 210, (0.90, 0.92, 1))
+    light("blue", (-3.6, -1.2, 0.4), (0.9, 3.2), 190, (0.05, 0.42, 1))
+    light("purple", (3.3, -1.5, 0.9), (0.9, 3.2), 340, (0.50, 0.16, 1))
+    light("fill", (1.6, -4.4, 1.4), (4.5, 0.9), 110, (0.86, 0.84, 1))
     camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
     camera.data.lens = 70
     scene.collection.objects.link(camera)
     scene.camera = camera
     homes = [(ob, ob.location.copy()) for ob in parts]
     # The first product stands the way it does when the homepage opens.
-    whole = ((0.0, -1.0, 0.1), (90, 0, -19.5)) if name == "gpu" else VIEWS[name]
+    whole = ((0.0, -1.0, 0.1), (90, 0, -28)) if name == "gpu" else VIEWS[name]
+    close = CLOSE[name]
+    # Boards are tall, so the view from above fills the picture better.
+    if name == "motherboard":
+        whole, close = close, whole
 
     def shot(view, apart, label):
         still(homes, view, apart, os.path.join(folder, f"{name}-{label}.png"), samples, width)
 
     shot(whole, False, "whole")
     shot(VIEWS[name], True, "apart")
-    shot(CLOSE[name], False, "close")
+    shot(close, False, "close")
     if name in SECOND_LIGHT:
         relight(*SECOND_LIGHT[name])
         shot(whole, False, "cyan")
-        shot(CLOSE[name], False, "cyan-close")
+        shot(close, False, "cyan-close")
 
 
 main()

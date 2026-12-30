@@ -19,6 +19,9 @@ const DISTANCE = 10;
 const VIEW_HEIGHT = 2 * DISTANCE * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
 const WIDE = 1024;
 const HINGE = new THREE.Vector3(1, 0, 0);
+/** One slow turn of the opening product, in seconds, and the angle it starts from, which matches the still picture. */
+const TURN = 26;
+const FIRST_ANGLE = -0.49;
 
 /** side: -1 puts the product in the left column, 1 in the right. */
 export type SceneElement = { model: ModelName; element: HTMLElement; side: -1 | 1 };
@@ -32,7 +35,10 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
   const labels = useRef<{ box: HTMLElement; line: SVGLineElement; width: number }[]>([]);
   const trigger = useRef<ScrollTrigger>(null);
   const mirror = useMemo(() => createFloor(), []);
-  const section = useMemo(() => element.querySelector<HTMLElement>(".scene")!, [element]);
+  const spin = useRef(0);
+  const sway = useRef({ x: 0, y: 0 });
+  // The first product also opens the page, standing beside the headline.
+  const hero = useMemo(() => stage.querySelector<HTMLElement>(`[data-hero="${model}"]`), [stage, model]);
 
   const rig = useMemo(() => {
     const states = new Map<string, PartState>();
@@ -70,16 +76,9 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
 
   useGSAP(() => {
     trigger.current = ScrollTrigger.create({ trigger: element, start: "top top", end: "bottom bottom", animation: rig.timeline, scrub: 0.7 });
-    // The lettering behind the first product climbs more slowly than the page, so the two separate in depth.
-    const type = element.querySelector("[data-type]");
-    if (type) gsap.to(type, { y: () => window.innerHeight * 0.62, ease: "none", scrollTrigger: { trigger: element, start: "top top", end: () => `+=${window.innerHeight * 1.8}`, scrub: true, invalidateOnRefresh: true } });
-    const lead = element.querySelector("[data-lead]");
-    if (lead) gsap.to(lead, { autoAlpha: 0, ease: "none", scrollTrigger: { trigger: element, start: "top top", end: () => `+=${window.innerHeight * 0.3}`, scrub: true, invalidateOnRefresh: true } });
-    // The first product is still filling the screen when its text arrives, so the text waits for the close-up to end.
-    const copy = type && element.querySelector("[data-copy]");
-    if (copy) gsap.from(copy, { opacity: 0, ease: "none", scrollTrigger: { trigger: section, start: "top 20%", end: "top top", scrub: true } });
     // The labels have no width until the section is marked ready.
     element.dataset.ready = "";
+    if (hero) hero.dataset.ready = "";
     labels.current = [...element.querySelectorAll<HTMLElement>("[data-label]")].map((box) => ({
       box,
       width: box.offsetWidth,
@@ -87,13 +86,14 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     }));
     return () => {
       delete element.dataset.ready;
+      delete hero?.dataset.ready;
       // The loaded model is kept for the next visit, so it goes back assembled.
       for (const { object, home } of rig.parts) {
         object.position.copy(home);
         object.rotation.set(0, 0, 0);
       }
     };
-  }, { dependencies: [element, rig] });
+  }, { dependencies: [element, hero, rig] });
 
   const point = useMemo(() => new THREE.Vector3(), []);
 
@@ -106,7 +106,8 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     // Outside its own section the model travels with the page, like the text beside it.
     const top = stage.offsetTop;
     const y = THREE.MathUtils.clamp(window.scrollY, top, top + stage.offsetHeight - size.height);
-    const travel = y < scroll.start ? (scroll.start - y) / size.height : y > scroll.end ? (scroll.end - y) / size.height : 0;
+    const opening = hero !== null && y < top + hero.offsetHeight;
+    const travel = opening ? (top - y) / size.height : y < scroll.start ? (scroll.start - y) / size.height : y > scroll.end ? (scroll.end - y) / size.height : 0;
     place.current.visible = Math.abs(travel) < 1.1;
     mirror.floor.visible = place.current.visible && reflections;
     if (!place.current.visible) return;
@@ -114,13 +115,19 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     const wide = size.width >= WIDE;
     const viewWidth = (VIEW_HEIGHT * size.width) / size.height;
     const fit = wide ? Math.min(1.12, viewWidth / 7.4) : Math.min(1, viewWidth / 4.1);
-    place.current.position.set((wide ? column * viewWidth * 0.19 * pose.aside : 0) + pose.x * fit, (wide ? 0 : VIEW_HEIGHT * 0.16 * pose.aside) + pose.y * fit - travel * VIEW_HEIGHT, 0);
-    place.current.scale.setScalar(fit * pose.zoom);
+    const zoom = opening ? (wide ? 1 : 0.95) : pose.zoom;
+    if (opening) place.current.position.set(wide ? viewWidth * 0.21 : 0, VIEW_HEIGHT * (wide ? 0.05 : 0.25) - travel * VIEW_HEIGHT, 0);
+    else place.current.position.set((wide ? column * viewWidth * 0.19 : 0) + pose.x * fit, (wide ? 0 : VIEW_HEIGHT * 0.16) + pose.y * fit - travel * VIEW_HEIGHT, 0);
+    place.current.scale.setScalar(fit * zoom);
 
-    const follow = window.matchMedia("(hover: hover)").matches ? 1 : 0;
-    lean.current.rotation.x = THREE.MathUtils.damp(lean.current.rotation.x, pose.pitch - pointer.y * 0.06 * follow, 9, step);
-    lean.current.rotation.z = pose.roll;
-    turn.current.rotation.y = THREE.MathUtils.damp(turn.current.rotation.y, pose.yaw + pointer.x * 0.1 * follow, 9, step);
+    // The opening product turns all the way round, slowest while it faces the visitor, and leans clearly towards the mouse.
+    spin.current += (step * Math.PI * 2) / TURN;
+    const yaw = opening ? FIRST_ANGLE + spin.current - 0.6 * Math.sin(spin.current) : pose.yaw;
+    const follow = window.matchMedia("(hover: hover)").matches ? (opening ? 3 : 1) : 0;
+    sway.current.x = THREE.MathUtils.damp(sway.current.x, pointer.x * 0.1 * follow, 5, step);
+    sway.current.y = THREE.MathUtils.damp(sway.current.y, pointer.y * 0.06 * follow, 5, step);
+    lean.current.rotation.set((opening ? 0.1 : pose.pitch) - sway.current.y, 0, opening ? 0 : pose.roll);
+    turn.current.rotation.y = yaw + sway.current.x;
 
     for (const { object, state, home, away } of rig.parts) {
       // Tips around the model's own centre line, not the middle of the part.
@@ -140,9 +147,9 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     mirror.floor.position.set(place.current.position.x, lowest - 0.05, 0);
     mirror.floor.scale.set(viewWidth * 0.95, 7, 1);
     // The floor drops out of the picture while the view is close to the parts.
-    mirror.strength.value = THREE.MathUtils.clamp((1.35 - pose.zoom) / 0.3, 0, 1);
+    mirror.strength.value = THREE.MathUtils.clamp(((opening ? 1.5 : 1.35) - zoom) / 0.3, 0, 1);
 
-    const shown = travel === 0 && pose.zoom < 1.1 && y >= top + section.offsetTop;
+    const shown = !opening && travel === 0 && zoom < 1.1;
     const edges = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
     for (const { object, corners } of shown ? rig.parts : []) {
       for (const corner of corners) {
@@ -206,23 +213,27 @@ function Lights({ shadows }: { shadows: boolean }) {
 
   useGSAP(() => {
     gsap.from(key.current, { intensity: 0, duration: 2.2, ease: "power2.out" });
-    gsap.fromTo(scene, { environmentIntensity: 0.12 }, { environmentIntensity: 1, duration: 1.8, ease: "power2.inOut" });
+    gsap.fromTo(scene, { environmentIntensity: 0.12 }, { environmentIntensity: 1.1, duration: 1.8, ease: "power2.inOut" });
   });
 
   return (
     <>
-      <directionalLight ref={key} position={[4, 7, 7]} intensity={2.4} castShadow={shadows} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.02}>
+      <directionalLight ref={key} position={[4, 7, 7]} intensity={3.4} color="#dbe8ff" castShadow={shadows} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.02}>
         <orthographicCamera attach="shadow-camera" args={[-3.4, 3.4, 3.4, -3.4, 1, 20]} />
       </directionalLight>
-      <directionalLight position={[-6, 1, -4]} intensity={0.9} color="#7f9fff" />
+      <directionalLight position={[-7, 1, 3]} intensity={1.3} color="#3f8dff" />
+      <directionalLight position={[7, 0.5, 2.5]} intensity={1.1} color="#8f52ff" />
+      <directionalLight position={[2, 3, -7]} intensity={0.9} color="#8fa0ff" />
       <Environment resolution={512} frames={1}>
-        <color attach="background" args={["#141b2a"]} />
-        <Lightformer form="rect" intensity={7} position={[0, 6, 2]} scale={[9, 2.6, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={4.5} position={[6, 1.5, 4]} scale={[1.2, 6, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={5.5} color="#c3d3ff" position={[-6, 0.5, 3]} scale={[1.8, 7, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={3} color="#dfe9ff" position={[-7, 1, -1.5]} scale={[5, 6, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={4.2} color="#e6f1ff" position={[0, 2.5, 8]} scale={[10, 1.8, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={1.6} color="#6fb4ff" position={[2, -5, -3]} scale={[8, 1, 1]} target={[0, 0, 0]} />
+        <color attach="background" args={["#131a2c"]} />
+        <Lightformer form="rect" intensity={6.5} position={[0, 6, 2]} scale={[9, 2.6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={4.6} color="#a883ff" position={[6, 1, 3]} scale={[2, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={8} color="#8fc0ff" position={[-6, 0.5, 3]} scale={[2.2, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2.6} color="#a9c4ff" position={[-7, 1, -1.5]} scale={[5, 6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2} color="#b094ff" position={[7, 1, -2]} scale={[5, 6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={7} color="#e9efff" position={[-1.5, 2.5, 8]} scale={[8, 2, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={0.7} color="#7f8bff" position={[3, -1, 9]} scale={[9, 5, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2.4} color="#b9c6ff" position={[0, 5, -7]} scale={[12, 5, 1]} target={[0, 0, 0]} />
       </Environment>
     </>
   );

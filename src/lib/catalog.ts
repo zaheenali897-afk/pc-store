@@ -30,6 +30,7 @@ const cardSelect = {
   name: true,
   summary: true,
   isDemo: true,
+  specs: true,
   brand: { select: { name: true } },
   variants: { ...ordered, select: { id: true, price: true, compareAtPrice: true, stock: true } },
   images: { ...ordered, take: 1, select: { media: { select: { id: true, alt: true, width: true, height: true } } } },
@@ -48,11 +49,14 @@ async function scores(productIds: string[]) {
 
 async function toCards(products: Prisma.ProductGetPayload<{ select: typeof cardSelect }>[]) {
   const ratings = await scores(products.map((product) => product.id));
-  return products.map(({ variants, images, brand, ...product }) => {
+  return products.map(({ variants, images, brand, specs, ...product }) => {
     const cheapest = variants.reduce((low, variant) => (variant.price < low.price ? variant : low));
     return {
       ...product,
       brand: brand.name,
+      specs: specsSchema.safeParse(specs).data?.slice(0, 3) ?? [],
+      // Only a product with a single version can go straight into the cart.
+      variantId: variants.length === 1 ? variants[0].id : null,
       price: cheapest.price,
       compareAtPrice: cheapest.compareAtPrice,
       from: variants.some((variant) => variant.price !== cheapest.price),

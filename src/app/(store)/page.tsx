@@ -14,12 +14,13 @@ type SceneCopy = Settings["home"]["scenes"][number];
 
 type Side = "left" | "right";
 
+/** Where the text sits on wide screens, so the six products do not line up like a list. */
 const RISE = ["lg:bottom-[27svh]", "lg:bottom-[36svh]", "lg:bottom-[21svh]"];
 
-function Poster({ scene, view, className, priority }: { scene: SceneCopy; view: "whole" | "apart"; className: string; priority?: boolean }) {
+function Poster({ scene, view, className, }: { scene: SceneCopy; view: "whole" | "apart"; className: string }) {
   return (
     <div className={`scene-poster absolute ${className}`}>
-      <Image src={scene.imageId ? mediaUrl(scene.imageId) : `/scenes/${scene.model}-${view}.webp`} alt="" fill priority={priority} sizes="(min-width: 1024px) 64vw, 100vw" className="object-contain p-4 lg:p-12" />
+      <Image src={scene.imageId ? mediaUrl(scene.imageId) : `/scenes/${scene.model}-${view}.webp`} alt="" fill priority={view === "whole"} sizes="(min-width: 1024px) 64vw, 100vw" className="object-contain p-4 lg:p-12" />
     </div>
   );
 }
@@ -36,7 +37,7 @@ function Scene({ scene, side, rise }: { scene: SceneCopy; side: Side; rise: stri
           {PARTS[scene.model].map((part) => <span key={part.mesh} data-label={part.mesh} className="absolute left-0 top-0 whitespace-nowrap leading-6 opacity-0 transition-opacity duration-300">{part.label}</span>)}
         </div>
         <div className={`wrap-page absolute inset-x-0 bottom-0 pb-10 sm:pb-16 ${rise}`}>
-          <div data-copy className={`max-w-md ${side === "left" ? "lg:ml-auto" : ""}`}>
+          <div className={`max-w-md ${side === "left" ? "lg:ml-auto" : ""}`}>
           <h2 id={`scene-${scene.model}`} className="text-4xl sm:text-5xl lg:text-6xl">{scene.heading}</h2>
           <p className="mt-4 text-muted sm:text-lg">{scene.body}</p>
           <div className="scene-parts mt-4 text-sm">
@@ -51,17 +52,19 @@ function Scene({ scene, side, rise }: { scene: SceneCopy; side: Side; rise: stri
   );
 }
 
-/** Oversized lettering stands behind the first product. It is the only place on the page that does this. */
-function Intro({ home, scene }: { home: Settings["home"]; scene?: SceneCopy }) {
+function Hero({ home, scene }: { home: Settings["home"]; scene?: SceneCopy }) {
   return (
-    <section className="scene-intro relative min-h-svh">
-      <div data-type className="absolute inset-x-0 top-0 -z-10 flex h-svh justify-center overflow-x-clip px-4 pt-[28svh] sm:pt-[32svh] lg:pt-[11svh]">
-        <h1 className={`hero-type text-balance text-center ${home.heading.length > 34 ? "text-[clamp(3rem,10vw,12rem)]" : "text-[clamp(4.5rem,15vw,19rem)]"}`}>{home.heading}</h1>
-      </div>
-      {scene && <Poster scene={scene} view="whole" className="inset-x-0 top-[13svh] mx-auto h-svh max-w-[58rem]" priority />}
-      <div data-lead className="wrap-page absolute inset-x-0 top-0 flex h-svh flex-col justify-end gap-6 pb-10 sm:pb-12 lg:flex-row lg:items-end lg:justify-between">
-        <p className="max-w-md text-muted sm:text-lg">{home.body}</p>
-        <Link href="/shop" className="button-primary self-start lg:self-auto">Browse the shop</Link>
+    <section className="relative min-h-[max(38rem,calc(100svh-6.5rem))]">
+      {scene && <Poster scene={scene} view="whole" className="inset-x-0 top-0 h-[27rem] lg:left-[42%] lg:h-full" />}
+      <div className="wrap-page flex min-h-[inherit] flex-col justify-end pb-10 lg:justify-center lg:pb-16">
+        <div className="relative max-w-[36rem]">
+          <h1 className="text-[clamp(2.6rem,5.6vw,5.5rem)] font-bold leading-[0.98]">{home.heading}</h1>
+          <p className="mt-5 max-w-md text-muted sm:text-lg lg:mt-7">{home.body}</p>
+          <div className="mt-7 flex flex-wrap gap-3 lg:mt-9">
+            <Link href="/shop" className="button-primary min-h-13 px-9 text-lg">Shop Now</Link>
+            {scene && <a href="#inside" className="button-quiet min-h-13 px-7 text-lg">Look inside</a>}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -70,38 +73,65 @@ function Intro({ home, scene }: { home: Settings["home"]; scene?: SceneCopy }) {
 export default async function HomePage() {
   const [settings, categories, featured, reviews] = await Promise.all([getSettings(), getCategories(), getFeatured(), getRecentReviews()]);
   const { home, promotions, store } = settings;
-  const [first, ...rest] = home.scenes.filter((scene) => scene.visible);
+  const scenes = home.scenes.filter((scene) => scene.visible);
   const offers = promotions.items.filter((item) => item.visible);
-  const section = "wrap-page mt-28 sm:mt-40";
+  const section = "wrap-page mt-24 sm:mt-32";
   const heading = "text-3xl sm:text-5xl";
 
   return (
     <>
       <Stage>
-        <div data-scene={first?.model} data-side="left">
-          <Intro home={home} scene={first} />
-          {first && <Scene scene={first} side="left" rise={RISE[0]} />}
-        </div>
-        {rest.map((scene, index) => {
-          const side = index % 2 ? "left" : "right";
-          return <div key={scene.model} data-scene={scene.model} data-side={side}><Scene scene={scene} side={side} rise={RISE[(index + 1) % RISE.length]} /></div>;
+        <div data-hero={scenes[0]?.model}><Hero home={home} scene={scenes[0]} /></div>
+
+        <section className="wrap-page relative pt-6" aria-labelledby="categories">
+          <h2 id="categories" className={heading}>Shop by category</h2>
+          <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
+            {categories.map(({ slug, name, imageId }) => {
+              const scene = scenes.find((item) => item.href === `/shop/${slug}`);
+              const picture = imageId ? mediaUrl(imageId) : scene && `/scenes/${scene.model}-whole.webp`;
+              return (
+                <li key={slug}>
+                  <Link href={`/shop/${slug}`} className="studio group relative block aspect-square overflow-hidden outline-1 -outline-offset-1 outline-line hover:outline-accent sm:aspect-16/10">
+                    {picture && <Image src={picture} alt="" fill sizes="(min-width: 1024px) 27rem, 50vw" className="object-contain px-3 pb-10 pt-3 transition-transform duration-500 group-hover:scale-106 sm:px-6 sm:pb-12 sm:pt-5" />}
+                    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ground/85 px-4 pb-4 pt-10 text-base font-semibold [font-stretch:112%] sm:px-6 sm:pb-5 sm:text-2xl">{name}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        {(offers.length > 0 || featured.length > 0) && (
+          <section className={`${section} relative`} aria-labelledby="featured">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 id="featured" className={heading}>Featured parts</h2>
+              <Link href="/shop" className="text-link flex min-h-11 items-center">See everything</Link>
+            </div>
+            {offers.map((offer) => (
+              <div key={offer.title} className="cut relative mt-10 grid bg-surface lg:grid-cols-2">
+                <div className="p-8 sm:p-12">
+                  <h3 className="text-2xl sm:text-4xl">{offer.title}</h3>
+                  <p className="mt-4 max-w-prose text-muted">{offer.body}</p>
+                  {offer.href && <Link href={offer.href} className="button-primary mt-7">{offer.linkLabel || "See the offer"}</Link>}
+                </div>
+                {offer.imageId && <div className="relative min-h-64"><Image src={mediaUrl(offer.imageId)} alt="" fill sizes="(min-width: 1024px) 42rem, 92vw" className="object-cover" /></div>}
+              </div>
+            ))}
+            {featured.length > 0 && <div className="mt-10"><ProductGrid products={featured} currency={store.currency} /></div>}
+          </section>
+        )}
+
+        {scenes.length > 0 && (
+          <div id="inside" className={`${section} relative scroll-mt-24`}>
+            <h2 className={heading}>Look inside</h2>
+            <p className="mt-4 max-w-prose text-muted sm:text-lg">Scroll to take each product apart. These 3D views are our own. Product names belong to their makers, and the layers inside are simplified.</p>
+          </div>
+        )}
+        {scenes.map((scene, index) => {
+          const side = index % 2 ? "right" : "left";
+          return <div key={scene.model} data-scene={scene.model} data-side={side}><Scene scene={scene} side={side} rise={RISE[index % RISE.length]} /></div>;
         })}
       </Stage>
-      <p className="wrap-page mt-10 text-sm text-muted">These 3D views are our own. Product names belong to their makers, and the layers inside are simplified.</p>
-
-      <section className={section} aria-labelledby="categories">
-        <h2 id="categories" className={heading}>Pick a part</h2>
-        <ul className="mt-10 border-t border-line">
-          {categories.map((category) => (
-            <li key={category.slug} className="border-b border-line">
-              <Link href={`/shop/${category.slug}`} className="group flex min-h-20 flex-wrap items-center justify-between gap-x-10 py-4 hover:bg-surface sm:px-4">
-                <span className="text-2xl font-semibold [font-stretch:112%] group-hover:text-accent sm:text-3xl">{category.name}</span>
-                {category.description && <span className="max-w-md text-muted">{category.description}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {home.reasons.length > 0 && (
         <section className={`${section} grid gap-10 lg:grid-cols-[1fr_1.4fr]`} aria-labelledby="reasons">
@@ -117,26 +147,10 @@ export default async function HomePage() {
         </section>
       )}
 
-      {(offers.length > 0 || featured.length > 0) && (
-        <section className={section} aria-labelledby="featured">
-          <h2 id="featured" className={heading}>On the bench now</h2>
-          {offers.map((offer) => (
-            <div key={offer.title} className="cut relative mt-10 grid bg-surface lg:grid-cols-2">
-              <div className="p-8 sm:p-12">
-                <h3 className="text-2xl sm:text-4xl">{offer.title}</h3>
-                <p className="mt-4 max-w-prose text-muted">{offer.body}</p>
-                {offer.href && <Link href={offer.href} className="button-primary mt-7">{offer.linkLabel || "See the offer"}</Link>}
-              </div>
-              {offer.imageId && <div className="relative min-h-64"><Image src={mediaUrl(offer.imageId)} alt="" fill sizes="(min-width: 1024px) 42rem, 92vw" className="object-cover" /></div>}
-            </div>
-          ))}
-          {featured.length > 0 && <div className="mt-12"><ProductGrid products={featured} currency={store.currency} /></div>}
-        </section>
-      )}
-
-      <section className={section} aria-labelledby="reviews">
-        <h2 id="reviews" className={heading}>What buyers say</h2>
-        {reviews.length > 0 ? (
+      {/* Only real, approved reviews. Until there is one, the section stays away. */}
+      {reviews.length > 0 && (
+        <section className={section} aria-labelledby="reviews">
+          <h2 id="reviews" className={heading}>What buyers say</h2>
           <ul className="mt-10 grid gap-10 lg:grid-cols-3">
             {reviews.map((review) => (
               <li key={review.id}>
@@ -147,10 +161,8 @@ export default async function HomePage() {
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="mt-6 max-w-prose text-muted">No reviews yet. They appear here once customers have received their orders and written about them.</p>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className={`${section} grid items-end gap-8 lg:grid-cols-2`} aria-labelledby="newsletter">
         <div>

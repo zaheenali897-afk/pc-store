@@ -8,6 +8,7 @@
   --color-line: color-mix(in oklab, var(--muted) 28%, transparent);
   --color-primary: var(--primary);
   --color-accent: var(--accent);
+  --color-glow: var(--glow);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-white: #fff;
@@ -91,6 +92,38 @@
   @apply mx-auto w-full max-w-[84rem] px-5 sm:px-8;
 }
 
+/* The lit backdrop behind every product picture, so all of them look shot in one studio. */
+@utility studio {
+  background:
+    radial-gradient(60% 55% at 22% 30%, color-mix(in oklab, var(--primary) 34%, transparent), transparent),
+    radial-gradient(60% 60% at 82% 72%, color-mix(in oklab, var(--glow) 30%, transparent), transparent),
+    var(--surface);
+}
+
+/* A product card leans towards the mouse, and its glow follows. --x and --y run from 0 to 1. */
+@utility tilt {
+  --lean-x: calc((0.5 - var(--y, 0.5)) * 9deg);
+  --lean-y: calc((var(--x, 0.5) - 0.5) * 11deg);
+  position: relative;
+  transform: perspective(64rem) rotateX(var(--lean-x)) rotateY(var(--lean-y));
+  box-shadow: 0 0 0 1px var(--color-line);
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(20rem at calc(var(--x, 0.5) * 100%) calc(var(--y, 0.5) * 100%), color-mix(in oklab, var(--glow) 26%, transparent), transparent);
+    opacity: 0;
+    transition: opacity 220ms;
+  }
+  &:hover, &:focus-within {
+    box-shadow: 0 0 0 1px var(--accent), 0 1rem 3.5rem -0.75rem color-mix(in oklab, var(--glow) 60%, transparent);
+    &::after { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { transform: none; }
+}
+
 /* Text written by staff in Markdown. */
 @utility prose {
   @apply max-w-[68ch] leading-7;
@@ -110,12 +143,11 @@
 
 /* ---------- Homepage scenes ---------- */
 
-/* Tall and narrow, so the letters stay big behind the product. */
-.hero-type { font-stretch: 62%; font-weight: 800; line-height: 0.84; letter-spacing: -0.02em; color: #e9f0ff; }
-
+/* Blue light from the left and purple from the right, as on the 3D models. */
+[data-hero] { background: radial-gradient(44vw 60svh at 58% 34svh, color-mix(in oklab, var(--primary) 34%, transparent), transparent 74%), radial-gradient(44vw 66svh at 92% 48svh, color-mix(in oklab, var(--glow) 36%, transparent), transparent 74%); }
 /* One column holds the product and the other its text, and they swap sides with every product. */
-[data-side="left"] { background: radial-gradient(56vw 74svh at 26% 45%, rgb(37 99 235 / 0.13), transparent 72%); }
-[data-side="right"] { background: radial-gradient(56vw 74svh at 76% 55%, rgb(0 140 255 / 0.10), transparent 72%); }
+[data-side="left"] { background: radial-gradient(52vw 70svh at 24% 48%, color-mix(in oklab, var(--primary) 19%, transparent), transparent 72%); }
+[data-side="right"] { background: radial-gradient(52vw 70svh at 78% 52%, color-mix(in oklab, var(--glow) 19%, transparent), transparent 72%); }
 .scene { position: relative; min-height: 100svh; }
 .scene-view { position: relative; min-height: 100svh; }
 .scene-poster { transition: opacity 700ms; }
@@ -126,9 +158,11 @@
 @media (width >= 640px) { [data-ready] .scene-parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .stage:not([data-still]) .scene { height: 300svh; }
-  .stage:not([data-still]) .scene-intro { height: 250svh; }
-  @media (min-width: 1024px) { .stage:not([data-still]) [data-scene] + [data-scene] { margin-top: -18svh; } }
+  .stage:not([data-still]) .scene { height: 180svh; }
+  @media (min-width: 1024px) {
+    .stage:not([data-still]) .scene { height: 230svh; }
+    .stage:not([data-still]) [data-scene] + [data-scene] { margin-top: -18svh; }
+  }
   .stage:not([data-still]) .scene-view { position: sticky; top: 0; height: 100svh; overflow: clip; }
 }
 

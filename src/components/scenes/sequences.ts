@@ -1,7 +1,7 @@
 import type { ModelName } from "@/lib/settings";
 
-/** Whole-model pose. Pitch leans the top towards the viewer; x and y shift it. aside: 0 is centre stage, 1 is in its own column. */
-type Pose = { pitch: number; yaw: number; roll: number; zoom: number; x: number; y: number; aside: number };
+/** Whole-model pose. Pitch leans the top towards the viewer; x and y shift it. */
+type Pose = { pitch: number; yaw: number; roll: number; zoom: number; x: number; y: number };
 /** open: 0 is assembled, 1 is fully apart. tip turns a part on its own hinge. */
 export type PartState = { open: number; tip: number };
 
@@ -16,27 +16,23 @@ type Sequence = {
 };
 
 const smooth = "power2.inOut";
-const base: Pose = { pitch: 0, yaw: 0, roll: 0, zoom: 1, x: 0, y: 0, aside: 1 };
+const base: Pose = { pitch: 0, yaw: 0, roll: 0, zoom: 1, x: 0, y: 0 };
 
 /** Every product has its own choreography. Times run from 0 to 1 over the scroll distance. */
 export const SEQUENCES: Record<ModelName, Sequence> = {
-  // The opening film: the card grows to fill the screen, opens, and the view travels past its layers.
-  // It then steps into its column with the parts named, and closes.
+  // The card turns side on, its layers slide out in the order air and heat pass through them, and it closes.
   gpu: {
     scale: 1.26,
     labels: "rows",
     stand: Math.PI / 2,
-    start: { ...base, pitch: 0.1, yaw: -0.34, zoom: 1.04, y: -0.62, aside: 0 },
+    start: { ...base, pitch: 0.12, yaw: 0.42, zoom: 0.96 },
     play(timeline, pose, part) {
       timeline
-        .to(pose, { yaw: 0.3, pitch: 0.06, zoom: 1.72, y: 0, duration: 0.17, ease: smooth }, 0.02)
-        .to(pose, { yaw: -0.86, pitch: 0.2, zoom: 1.36, x: 0.1, duration: 0.17, ease: smooth }, 0.19)
-        .to(part("fan1", "fan2", "fan3", "shroud", "bracket", "heatsink", "thermal", "chip", "pcb", "pcie", "backplate"), { open: 1, duration: 0.16, stagger: 0.009, ease: smooth }, 0.2)
-        .to(pose, { yaw: -1.12, pitch: 0.36, zoom: 2.05, x: 1.1, duration: 0.12, ease: smooth }, 0.36)
-        .to(pose, { yaw: -0.98, pitch: 0.24, zoom: 0.68, x: 0.35, aside: 1, duration: 0.13, ease: smooth }, 0.48)
-        .to(pose, { yaw: -0.74, pitch: 0.2, duration: 0.14, ease: "sine.inOut" }, 0.61)
-        .to(part("backplate", "pcie", "pcb", "chip", "thermal", "heatsink", "bracket", "shroud", "fan1", "fan2", "fan3"), { open: 0, duration: 0.14, stagger: 0.006, ease: smooth }, 0.74)
-        .to(pose, { yaw: 0.42, pitch: 0.1, zoom: 0.92, x: 0, duration: 0.22, ease: smooth }, 0.75);
+        .to(pose, { yaw: -0.98, pitch: 0.24, zoom: 0.68, x: 0.35, duration: 0.34, ease: smooth }, 0.04)
+        .to(part("fan1", "fan2", "fan3", "shroud", "bracket", "heatsink", "thermal", "chip", "pcb", "pcie", "backplate"), { open: 1, duration: 0.24, stagger: 0.012, ease: smooth }, 0.1)
+        .to(pose, { yaw: -0.74, pitch: 0.2, duration: 0.24, ease: "sine.inOut" }, 0.44)
+        .to(part("backplate", "pcie", "pcb", "chip", "thermal", "heatsink", "bracket", "shroud", "fan1", "fan2", "fan3"), { open: 0, duration: 0.18, stagger: 0.007, ease: smooth }, 0.7)
+        .to(pose, { yaw: 0.34, pitch: 0.12, zoom: 0.96, x: 0, duration: 0.26, ease: smooth }, 0.72);
     },
   },
   // Keys lift in a wave from left to right, then a low pass between the layers.

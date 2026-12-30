@@ -30,6 +30,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     "--surface": theme.surface,
     "--primary": theme.primary,
     "--accent": theme.accent,
+    "--glow": theme.glow,
     "--ink": theme.text,
     "--muted": theme.muted,
   } as React.CSSProperties;

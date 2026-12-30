@@ -5,7 +5,7 @@ test("the homepage has every section in order, fits the screen and sends safe he
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const order = await page.evaluate(() => [...document.querySelectorAll("[data-scene]")].map((scene) => scene.getAttribute("data-scene")));
   expect(order).toEqual(["gpu", "keyboard", "mouse", "ram", "cpu", "motherboard"]);
-  await expect(page.getByRole("link", { name: "Gaming keyboards" }).last()).toBeAttached();
+  await expect(page.getByRole("link", { name: "Keyboards" }).last()).toBeAttached();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
   const headers = response!.headers();
@@ -27,6 +27,17 @@ test.describe("with reduced motion", () => {
     expect(models).toEqual([]);
     await expect(page.locator("canvas")).toHaveCount(0);
   });
+});
+
+test("a homepage card puts one item in the cart, and a product with options asks first", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.getByRole("article");
+  await expect(cards).toHaveCount(6);
+  await cards.filter({ hasText: "Desktop processor" }).getByRole("button", { name: "Add to Cart" }).click();
+  await expect(page.getByText("Added to your cart.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
+  await cards.filter({ hasText: "Lightweight mouse" }).getByRole("link", { name: "Choose an option" }).click();
+  await expect(page).toHaveURL(/\/products\/sample-lightweight-mouse/);
 });
 
 test("unknown pages, products, categories and articles give a real 404", async ({ page, request }) => {
@@ -68,7 +79,7 @@ test("a guest chooses an option, changes the cart, orders and tracks the order",
   await expect(picture).not.toHaveAttribute("src", before!);
   await expect(page.getByText("SKU DEMO-MOU-CYN")).toBeVisible();
   await page.getByLabel("Quantity").fill("2");
-  await page.getByRole("button", { name: "Add to cart" }).click();
+  await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByText("Added to your cart.")).toBeVisible();
   await page.getByRole("link", { name: "Cart, 2 items" }).click();
 

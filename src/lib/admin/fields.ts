@@ -30,7 +30,7 @@ export const SETTINGS: Record<SettingKey, { title: string; intro?: string; field
       long("address", "Address"),
     ],
   },
-  theme: { title: "Colours", intro: "Check that text stays easy to read after a change.", fields: [colour("background", "Background"), colour("surface", "Panels"), colour("primary", "Buttons"), colour("accent", "Highlights"), colour("text", "Text"), colour("muted", "Quiet text")] },
+  theme: { title: "Colours", intro: "Check that text stays easy to read after a change.", fields: [colour("background", "Background"), colour("surface", "Panels"), colour("primary", "Buttons"), colour("accent", "Highlights"), colour("glow", "Soft glow"), colour("text", "Text"), colour("muted", "Quiet text")] },
   home: {
     title: "Homepage",
     fields: [

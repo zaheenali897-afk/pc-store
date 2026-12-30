@@ -86,7 +86,7 @@ test("staff runs the whole store, and nobody else can", async ({ page, browser }
   await page.getByLabel("Percentage off").fill("10");
   await page.getByRole("button", { name: "Save code" }).click();
   await expect(page.getByRole("link", { name: `SAVE-${mark.toUpperCase()}` })).toBeVisible();
-  await shopper.getByRole("button", { name: "Add to cart" }).click();
+  await shopper.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(shopper.getByText("Added to your cart.")).toBeVisible();
   await shopper.goto("/cart");
   await shopper.getByLabel("Discount code").fill(`save-${mark}`);

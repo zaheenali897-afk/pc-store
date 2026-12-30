@@ -90,7 +90,7 @@ export function BuyBox({ slug, name, variants, images, currency, intro, children
                 <label htmlFor="quantity" className="block text-sm font-medium">Quantity</label>
                 <input id="quantity" name="quantity" type="number" inputMode="numeric" min={1} max={Math.min(20, variant.stock)} defaultValue={1} required className="field mt-2 w-24" />
               </div>
-              <SubmitButton className="button-primary flex-1">Add to cart</SubmitButton>
+              <SubmitButton className="button-primary flex-1">Add to Cart</SubmitButton>
               <SubmitButton className="button-quiet flex-1" name="next" value="checkout">Buy now</SubmitButton>
             </div>
           )}

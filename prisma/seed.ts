@@ -33,7 +33,7 @@ if ((await db.product.count()) === 0) {
     create: { slug: "sample-hardware", name: "Sample hardware", description: "This is not a real brand. It holds the sample products until you add your own." },
   });
 
-  for (const { model, category: slug, sku, price, compareAtPrice, stock, lights, specs, ...product } of products) {
+  for (const { model, category: slug, sku, price, stock, lights, specs, ...product } of products) {
     const category = await db.category.findUniqueOrThrow({ where: { slug } });
     const { id: productId } = await db.product.create({
       data: { ...product, specs: specs.map(([name, value]) => ({ name, value })), active: true, isDemo: true, categoryId: category.id, brandId: brand.id },
@@ -41,7 +41,7 @@ if ((await db.product.count()) === 0) {
     const options = lights ? [["Blue light", "", "BLU"], ["Cyan light", "-cyan", "CYN"]] : [["Standard", "", "STD"]];
     let position = 0;
     for (const [index, [name, suffix, code]] of options.entries()) {
-      const variant = await db.variant.create({ data: { productId, name, sku: `${sku}-${code}`, price: price + index * 1000, compareAtPrice, stock: Math.ceil(stock / (index + 1)), position: index } });
+      const variant = await db.variant.create({ data: { productId, name, sku: `${sku}-${code}`, price: price + index * 1000, stock: Math.ceil(stock / (index + 1)), position: index } });
       const files = suffix ? [`${model}${suffix}`, `${model}${suffix}-close`] : [`${model}-whole`, `${model}-close`];
       for (const file of files) {
         const alt = `${product.name}${lights ? ` with ${name.toLowerCase()}` : ""}${file.endsWith("close") ? ", from another angle" : ""}`;
@@ -53,6 +53,20 @@ if ((await db.product.count()) === 0) {
     await db.category.updateMany({ where: { id: category.id, imageId: null }, data: { imageId: await picture(`${model}-close`, "") } });
   }
   console.log(`Added ${products.length} sample products.`);
+}
+
+// New sample pictures replace the old ones in place. Every picture gets a new id, because addresses are cached for good.
+for (const old of await db.media.findMany({ where: { folder: "Samples", id: { notIn: [...media.values()] } } })) {
+  const file = await readFile(new URL(`./demo/${old.name}.webp`, import.meta.url)).catch(() => null);
+  if (!file || file.length === old.bytes) continue;
+  const id = await picture(old.name, old.alt);
+  await db.$transaction([
+    db.productImage.updateMany({ where: { mediaId: old.id }, data: { mediaId: id } }),
+    db.category.updateMany({ where: { imageId: old.id }, data: { imageId: id } }),
+    db.post.updateMany({ where: { coverId: old.id }, data: { coverId: id } }),
+    db.media.delete({ where: { id: old.id } }),
+  ]);
+  console.log(`Updated the picture ${old.name}.`);
 }
 
 if ((await db.post.count()) === 0) {

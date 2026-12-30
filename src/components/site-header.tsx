@@ -19,8 +19,8 @@ export async function Brand() {
         <>
           <svg viewBox="0 0 22 20" className="h-5" aria-hidden="true">
             <path d="M5 0h4L4 20H0Z" fill="var(--primary)" />
-            <path d="M12 0h4l-5 20H7Z" fill="color-mix(in oklab, var(--primary), var(--accent))" />
-            <path d="M18.500 0H22l-4.500 20H14Z" fill="var(--accent)" />
+            <path d="M12 0h4l-5 20H7Z" fill="var(--accent)" />
+            <path d="M18.500 0H22l-4.500 20H14Z" fill="var(--glow)" />
           </svg>
           {store.name}
         </>
