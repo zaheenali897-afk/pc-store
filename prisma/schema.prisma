@@ -1,17 +1,492 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // Lets Node run prisma/seed.ts directly.
+  importFileExtension = "ts"
 }
 
 datasource db {
   provider = "postgresql"
 }
 
+// ---------- Accounts (shape required by Better Auth) ----------
+
+model User {
+  id               String   @id
+  name             String
+  email            String   @unique
+  emailVerified    Boolean  @default(false)
+  image            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  twoFactorEnabled Boolean? @default(false)
+  role             String   @default("customer")
+  disabled         Boolean  @default(false)
+
+  sessions   Session[]
+  accounts   Account[]
+  twoFactors TwoFactor[]
+  addresses  Address[]
+  carts      Cart[]
+  orders     Order[]
+  reviews    Review[]
+  wishlist   WishlistItem[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@index([secret])
+  @@map("two_factor")
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rate_limit")
+}
+
+/// Attempt counter for checkout, coupons, order lookup and forms.
+model Throttle {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@map("throttle")
+}
+
+// ---------- Catalogue ----------
+
 model Category {
-  id       String @id @default(uuid(7)) @db.Uuid
-  slug     String @unique
-  name     String
-  position Int
+  id          String    @id @default(uuid(7)) @db.Uuid
+  slug        String    @unique
+  name        String
+  description String    @default("")
+  position    Int       @default(0)
+  imageId     String?   @db.Uuid
+  image       Media?    @relation(fields: [imageId], references: [id], onDelete: Restrict)
+  products    Product[]
 
   @@map("category")
+}
+
+model Brand {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  slug        String    @unique
+  name        String
+  description String    @default("")
+  products    Product[]
+
+  @@map("brand")
+}
+
+model Product {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  slug           String         @unique
+  name           String
+  summary        String         @default("")
+  description    String         @default("")
+  /// [{ "name": "...", "value": "..." }]
+  specs          Json           @default("[]")
+  /// Manufacturer page the specifications came from.
+  specSource     String         @default("")
+  active         Boolean        @default(false)
+  featured       Boolean        @default(false)
+  isDemo         Boolean        @default(false)
+  seoTitle       String         @default("")
+  seoDescription String         @default("")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  categoryId     String         @db.Uuid
+  category       Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brandId        String         @db.Uuid
+  brand          Brand          @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  variants       Variant[]
+  images         ProductImage[]
+  reviews        Review[]
+  wishlist       WishlistItem[]
+
+  @@index([categoryId, active])
+  @@index([brandId])
+  @@map("product")
+}
+
+model Variant {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  productId      String         @db.Uuid
+  product        Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name           String
+  sku            String         @unique
+  /// Smallest currency unit. A database rule keeps price and stock at zero or more.
+  price          Int
+  compareAtPrice Int?
+  stock          Int            @default(0)
+  position       Int            @default(0)
+  images         ProductImage[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  stockChanges   StockChange[]
+
+  @@index([productId])
+  @@map("variant")
+}
+
+model ProductImage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mediaId   String   @db.Uuid
+  media     Media    @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  /// Empty means the image is shown for every variant.
+  variantId String?  @db.Uuid
+  variant   Variant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  position  Int      @default(0)
+
+  @@index([productId])
+  @@index([mediaId])
+  @@map("product_image")
+}
+
+model StockChange {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  variantId String   @db.Uuid
+  variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  change    Int
+  reason    String
+  actorId   String?
+  createdAt DateTime @default(now())
+
+  @@index([variantId, createdAt])
+  @@map("stock_change")
+}
+
+model Media {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  name       String
+  alt        String         @default("")
+  folder     String         @default("")
+  width      Int
+  height     Int
+  bytes      Int
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @default(now()) @updatedAt
+  file       MediaFile?
+  products   ProductImage[]
+  categories Category[]
+  posts      Post[]
+
+  @@map("media")
+}
+
+/// Kept apart from Media so lists never load image data.
+model MediaFile {
+  mediaId String @id @db.Uuid
+  media   Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  data    Bytes
+
+  @@map("media_file")
+}
+
+// ---------- Buying ----------
+
+model Cart {
+  id         String     @id @default(uuid(4)) @db.Uuid
+  userId     String?    @unique
+  user       User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  couponCode String?
+  updatedAt  DateTime   @updatedAt
+  items      CartItem[]
+
+  @@map("cart")
+}
+
+model CartItem {
+  cartId    String   @db.Uuid
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId String   @db.Uuid
+  variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int
+  addedAt   DateTime @default(now())
+
+  @@id([cartId, variantId])
+  @@map("cart_item")
+}
+
+model Coupon {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  code        String    @unique
+  kind        String
+  /// Percent, or an amount in the smallest currency unit.
+  value       Int
+  minSubtotal Int       @default(0)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  maxUses     Int?
+  uses        Int       @default(0)
+  active      Boolean   @default(true)
+
+  @@map("coupon")
+}
+
+model Address {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  phone      String
+  line1      String
+  line2      String  @default("")
+  city       String
+  region     String  @default("")
+  postalCode String  @default("")
+  country    String
+  isDefault  Boolean @default(false)
+
+  @@index([userId])
+  @@map("address")
+}
+
+model Order {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  number         Int          @unique @default(autoincrement())
+  /// Secret part of the private link that guests use.
+  accessKey      String       @unique
+  /// Sent by the checkout form, so pressing the button twice places one order.
+  checkoutKey    String       @unique
+  userId         String?
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email          String
+  shipTo         Json
+  status         String
+  paymentMethod  String
+  paymentStatus  String       @default("UNPAID")
+  paymentRef     String?      @unique
+  currency       String
+  subtotal       Int
+  discount       Int
+  shipping       Int
+  tax            Int
+  total          Int
+  taxIncluded    Boolean
+  couponCode     String?
+  shippingMethod String
+  carrier        String       @default("")
+  trackingNumber String       @default("")
+  trackingUrl    String       @default("")
+  createdAt      DateTime     @default(now())
+  expiresAt      DateTime?
+  items          OrderItem[]
+  events         OrderEvent[]
+  refunds        Refund[]
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([email])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  orderId     String   @db.Uuid
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId   String?  @db.Uuid
+  variant     Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  productId   String   @db.Uuid
+  name        String
+  variantName String
+  sku         String
+  price       Int
+  quantity    Int
+  tax         Int
+  mediaId     String?  @db.Uuid
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_item")
+}
+
+model OrderEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  message   String
+  actorId   String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@map("order_event")
+}
+
+model Refund {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount    Int
+  reason    String
+  reference String   @default("")
+  actorId   String
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@map("refund")
+}
+
+/// Each provider message is handled once.
+model PaymentEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+
+  @@map("payment_event")
+}
+
+// ---------- Customers and content ----------
+
+model Review {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  productId  String   @db.Uuid
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  authorName String
+  rating     Int
+  title      String
+  body       String
+  status     String   @default("PENDING")
+  /// Set when staff entered the review. Shown to visitors and left out of the average.
+  addedById  String?
+  createdAt  DateTime @default(now())
+
+  @@unique([productId, userId])
+  @@index([status])
+  @@map("review")
+}
+
+model WishlistItem {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, productId])
+  @@map("wishlist_item")
+}
+
+model Post {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  slug           String    @unique
+  title          String
+  excerpt        String    @default("")
+  body           String    @default("")
+  topic          String    @default("")
+  published      Boolean   @default(false)
+  publishedAt    DateTime?
+  coverId        String?   @db.Uuid
+  cover          Media?    @relation(fields: [coverId], references: [id], onDelete: Restrict)
+  seoTitle       String    @default("")
+  seoDescription String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([published, publishedAt])
+  @@map("post")
+}
+
+/// One row per settings group. The shape is checked in src/lib/settings.ts.
+model Setting {
+  key   String @id
+  value Json
+
+  @@map("setting")
+}
+
+model Subscriber {
+  email     String   @id
+  createdAt DateTime @default(now())
+
+  @@map("subscriber")
+}
+
+/// Holds messages only while no email provider is set up.
+model OutboxEmail {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  to        String
+  subject   String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@map("outbox_email")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  actorId   String
+  actorName String
+  action    String
+  target    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("audit_log")
 }

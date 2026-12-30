@@ -5,6 +5,8 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // three.js objects are changed in place on every frame; that is how the library works.
+  { files: ["src/components/scenes/canvas.tsx"], rules: { "react-hooks/immutability": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

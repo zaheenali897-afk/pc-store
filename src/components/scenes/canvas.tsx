@@ -1,0 +1,245 @@
+"use client";
+
+import { Environment, Lightformer, PerformanceMonitor, useGLTF } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { PARTS } from "@/components/scenes/parts";
+import { SEQUENCES, type PartState } from "@/components/scenes/sequences";
+import type { ModelName } from "@/lib/settings";
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
+
+const FIELD_OF_VIEW = 28;
+const DISTANCE = 10;
+const VIEW_HEIGHT = 2 * DISTANCE * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
+const WIDE = 1024;
+const HINGE = new THREE.Vector3(1, 0, 0);
+
+export type SceneElement = { model: ModelName; element: HTMLElement };
+
+function Model({ model, element, stage, shadows }: SceneElement & { stage: HTMLElement; shadows: boolean }) {
+  const { scene } = useGLTF(`/scenes/${model}.glb`, false);
+  const sequence = SEQUENCES[model];
+  const place = useRef<THREE.Group>(null);
+  const lean = useRef<THREE.Group>(null);
+  const turn = useRef<THREE.Group>(null);
+  const labels = useRef<{ box: HTMLElement; line: SVGLineElement; width: number }[]>([]);
+  const trigger = useRef<ScrollTrigger>(null);
+
+  const rig = useMemo(() => {
+    const states = new Map<string, PartState>();
+    const parts = scene.children.map((object) => {
+      const [x, y, z] = object.userData.explode as [number, number, number];
+      const state = { open: 0, tip: 0 };
+      states.set(object.name, state);
+      const bounds = new THREE.Box3();
+      object.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        child.geometry.computeBoundingBox();
+        bounds.union(child.geometry.boundingBox);
+      });
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => new THREE.Vector3(n & 1 ? bounds.max.x : bounds.min.x, n & 2 ? bounds.max.y : bounds.min.y, n & 4 ? bounds.max.z : bounds.min.z));
+      // The files keep Blender's upright axis, so it is swapped here.
+      return { object, state, corners, home: object.position.clone(), away: new THREE.Vector3(x, z, -y), anchor: bounds.getCenter(new THREE.Vector3()) };
+    });
+    const pose = { ...sequence.start };
+    const timeline = gsap.timeline({ paused: true });
+    sequence.play(timeline, pose, (...names) => names.map((name) => states.get(name)!));
+    // Fills the whole distance, so progress 1 is the end of the section.
+    timeline.set({}, {}, 1);
+    const named = PARTS[model].map((label) => parts.find((part) => part.object.name === label.mesh)!);
+    return { parts, pose, timeline, named, fans: parts.filter((part) => part.object.name.startsWith("fan")) };
+  }, [scene, sequence, model]);
+
+  useEffect(() => {
+    scene.traverse((object) => { object.castShadow = object.receiveShadow = shadows; });
+  }, [scene, shadows]);
+
+  useGSAP(() => {
+    trigger.current = ScrollTrigger.create({ trigger: element, start: "top top", end: "bottom bottom", animation: rig.timeline, scrub: 0.7 });
+    // The labels have no width until the section is marked ready.
+    element.dataset.ready = "";
+    labels.current = [...element.querySelectorAll<HTMLElement>("[data-label]")].map((box) => ({
+      box,
+      width: box.offsetWidth,
+      line: element.querySelector<SVGLineElement>(`[data-line="${box.dataset.label}"]`)!,
+    }));
+    return () => {
+      delete element.dataset.ready;
+      // The loaded model is kept for the next visit, so it goes back assembled.
+      for (const { object, home } of rig.parts) {
+        object.position.copy(home);
+        object.rotation.set(0, 0, 0);
+      }
+    };
+  }, { dependencies: [element, rig] });
+
+  const point = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame(({ size, camera, pointer }, delta) => {
+    const scroll = trigger.current;
+    if (!scroll || !place.current || !lean.current || !turn.current) return;
+    const { pose } = rig;
+    const step = Math.min(delta, 0.05);
+
+    // Outside its own section the model travels with the page, like the text beside it.
+    const top = stage.offsetTop;
+    const y = THREE.MathUtils.clamp(window.scrollY, top, top + stage.offsetHeight - size.height);
+    const travel = y < scroll.start ? (scroll.start - y) / size.height : y > scroll.end ? (scroll.end - y) / size.height : 0;
+    place.current.visible = Math.abs(travel) < 1.1;
+    if (!place.current.visible) return;
+
+    const wide = size.width >= WIDE;
+    const viewWidth = (VIEW_HEIGHT * size.width) / size.height;
+    const fit = wide ? Math.min(1.12, viewWidth / 7.4) : Math.min(1, viewWidth / 3.5);
+    place.current.position.set((wide ? viewWidth * 0.185 : 0) + pose.x * fit, (wide ? 0 : VIEW_HEIGHT * 0.16) + pose.y * fit - travel * VIEW_HEIGHT, 0);
+    place.current.scale.setScalar(fit * pose.zoom);
+
+    const follow = window.matchMedia("(hover: hover)").matches ? 1 : 0;
+    lean.current.rotation.x = THREE.MathUtils.damp(lean.current.rotation.x, pose.pitch - pointer.y * 0.06 * follow, 9, step);
+    lean.current.rotation.z = pose.roll;
+    turn.current.rotation.y = THREE.MathUtils.damp(turn.current.rotation.y, pose.yaw + pointer.x * 0.1 * follow, 9, step);
+
+    for (const { object, state, home, away } of rig.parts) {
+      // Tips around the model's own centre line, not the middle of the part.
+      object.position.copy(home).applyAxisAngle(HINGE, state.tip).addScaledVector(away, state.open);
+      object.rotation.x = state.tip;
+    }
+    for (const { object } of rig.fans) object.rotation.y -= step * 2.4;
+
+    // Labels stand outside the model, in two columns or two rows, and never cover each other.
+    place.current.updateWorldMatrix(true, true);
+    const toScreen = (from: THREE.Vector3, object: THREE.Object3D) => {
+      point.copy(from).applyMatrix4(object.matrixWorld).project(camera);
+      return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height };
+    };
+    const shown = travel === 0 && pose.zoom < 1.1;
+    const edges = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    for (const { object, corners } of shown ? rig.parts : []) {
+      for (const corner of corners) {
+        const { x, y } = toScreen(corner, object);
+        edges.left = Math.min(edges.left, x);
+        edges.right = Math.max(edges.right, x);
+        edges.top = Math.min(edges.top, y);
+        edges.bottom = Math.max(edges.bottom, y);
+      }
+    }
+    const rows = sequence.labels === "rows";
+    const used = { "-1": -Infinity, "1": -Infinity };
+    const placed = rig.named
+      .map((part, index) => ({ label: labels.current[index], side: PARTS[model][index].side, open: part.state.open, ...toScreen(part.anchor, part.object) }))
+      .sort((a, b) => (rows ? a.x - b.x : a.y - b.y));
+    for (const { label, side, open, ...anchor } of placed) {
+      const visible = shown && open > 0.3 && open < 1.5;
+      label.box.style.opacity = label.line.style.opacity = visible ? "1" : "0";
+      if (!visible) continue;
+      let x: number;
+      let y: number;
+      if (rows) {
+        x = Math.max(anchor.x - label.width / 2, used[side] + 20, 14);
+        y = side === 1 ? Math.min(edges.bottom + 26, size.height - 40) : Math.max(edges.top - 50, 84);
+        used[side] = x + label.width;
+        label.line.setAttribute("x1", String(x + label.width / 2));
+        label.line.setAttribute("y1", String(side === 1 ? y - 3 : y + 27));
+      } else {
+        x = side === 1 ? Math.min(edges.right + 34, size.width - label.width - 14) : Math.max(edges.left - 34 - label.width, wide ? size.width * 0.37 : 14);
+        y = Math.max(anchor.y - 12, used[side] + 32, 84);
+        used[side] = y;
+        label.line.setAttribute("x1", String(side === 1 ? x - 8 : x + label.width + 8));
+        label.line.setAttribute("y1", String(y + 13));
+      }
+      label.box.style.transform = `translate(${x}px, ${y}px)`;
+      label.line.setAttribute("x2", String(anchor.x));
+      label.line.setAttribute("y2", String(anchor.y));
+    }
+  });
+
+  return (
+    <group ref={place}>
+      <group ref={lean} rotation-x={sequence.start.pitch}>
+        <group ref={turn} rotation-y={sequence.start.yaw}>
+          <group rotation-x={sequence.stand} scale={sequence.scale}>
+            <primitive object={scene} />
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/** The one opening moment: the studio lights come up when the first model is ready. */
+function Lights({ shadows }: { shadows: boolean }) {
+  const key = useRef<THREE.DirectionalLight>(null);
+  const scene = useThree((state) => state.scene);
+
+  useGSAP(() => {
+    gsap.from(key.current, { intensity: 0, duration: 2.2, ease: "power2.out" });
+    gsap.fromTo(scene, { environmentIntensity: 0.12 }, { environmentIntensity: 1, duration: 1.8, ease: "power2.inOut" });
+  });
+
+  return (
+    <>
+      <directionalLight ref={key} position={[4, 7, 7]} intensity={3.4} castShadow={shadows} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.02}>
+        <orthographicCamera attach="shadow-camera" args={[-3.4, 3.4, 3.4, -3.4, 1, 20]} />
+      </directionalLight>
+      <directionalLight position={[-6, 1, -4]} intensity={1.4} color="#4a7dff" />
+      <Environment resolution={256} frames={1}>
+        <color attach="background" args={["#0a1222"]} />
+        <Lightformer form="rect" intensity={5} position={[0, 6, 2]} scale={[9, 2.2, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={3.2} position={[6, 1.5, 4]} scale={[1.2, 6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={3} color="#5c8cff" position={[-6, 0, 1]} scale={[1, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={3.4} color="#d6ecff" position={[0, 1.5, 8]} scale={[8, 1.3, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2} color="#3aa0ff" position={[2, -5, -3]} scale={[8, 1, 1]} target={[0, 0, 0]} />
+      </Environment>
+    </>
+  );
+}
+
+export default function SceneCanvas({ scenes, stage, onTooSlow }: { scenes: SceneElement[]; stage: HTMLElement; onTooSlow: () => void }) {
+  const [quality, setQuality] = useState(1);
+  const [inView, setInView] = useState(true);
+  const [near, setNear] = useState<ModelName[]>([scenes[0].model]);
+
+  useEffect(() => {
+    const visible = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    visible.observe(stage);
+    // Fetches each model about one screen before it is needed.
+    const approaching = new IntersectionObserver((entries) => {
+      const arrived = scenes.filter(({ element }) => entries.some((entry) => entry.isIntersecting && entry.target === element));
+      if (arrived.length) setNear((current) => [...new Set([...current, ...arrived.map(({ model }) => model)])]);
+    }, { rootMargin: "120% 0px" });
+    for (const { element } of scenes) approaching.observe(element);
+    return () => { visible.disconnect(); approaching.disconnect(); };
+  }, [scenes, stage]);
+
+  const shadows = quality > 0.6;
+
+  return (
+    <Canvas
+      aria-hidden="true"
+      shadows="percentage"
+      dpr={[1, 1 + 0.75 * quality]}
+      frameloop={inView ? "always" : "never"}
+      camera={{ position: [0, 0, DISTANCE], fov: FIELD_OF_VIEW }}
+      eventSource={stage}
+      eventPrefix="client"
+      style={{ pointerEvents: "none" }}
+    >
+      <PerformanceMonitor
+        flipflops={3}
+        onDecline={({ fps }) => (fps < 14 ? onTooSlow() : setQuality((value) => Math.max(0, value - 0.34)))}
+      >
+        {scenes.filter(({ model }) => near.includes(model)).map((scene, index) => (
+          <Suspense key={scene.model} fallback={null}>
+            <Model {...scene} stage={stage} shadows={shadows} />
+            {index === 0 && <Lights shadows={shadows} />}
+          </Suspense>
+        ))}
+      </PerformanceMonitor>
+    </Canvas>
+  );
+}

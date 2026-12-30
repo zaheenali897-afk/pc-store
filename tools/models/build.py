@@ -1,0 +1,129 @@
+"""Builds one model: python build.py <product> <folder> [--still samples width]
+
+Writes <product>.glb, and with --still also transparent studio images: whole, apart, close, and a white edition.
+"""
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit
+from products import PRODUCTS
+
+# Camera direction (from the product), and turn of the product.
+VIEWS = {
+    "gpu": ((0.35, -1.0, 0.55), (74, 0, -44)),
+    "keyboard": ((0.0, -1.0, 0.75), (14, 0, -26)),
+    "mouse": ((0.3, -1.0, 0.55), (12, 0, 152)),
+    "ram": ((0.2, -1.0, 0.30), (90, 0, -30)),
+    "cpu": ((0.2, -1.0, 0.75), (10, 0, 38)),
+    "motherboard": ((0.2, -1.0, 0.7), (48, 0, -26)),
+}
+CLOSE = {
+    "gpu": ((-0.2, -1.0, 0.35), (80, 0, 30)),
+    "keyboard": ((0.0, -1.0, 1.4), (4, 0, 18)),
+    "mouse": ((0.0, -1.0, 0.35), (6, 0, 75)),
+    "ram": ((0.0, -1.0, 0.15), (90, 0, 24)),
+    "cpu": ((0.0, -1.0, 0.45), (0, 0, 20)),
+    "motherboard": ((0.0, -1.0, 0.9), (12, 0, 28)),
+}
+WHITE = {"gpu": ("plastic", "dark_alu"), "keyboard": ("dark_alu", "keycap"), "mouse": ("shell",), "ram": ("dark_alu", "navy_alu")}
+
+
+def paint_white(names):
+    for name in names:
+        shader = next(n for n in bpy.data.materials[name].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        shader.inputs["Base Color"].default_value = (0.62, 0.65, 0.70, 1)
+        shader.inputs["Metallic"].default_value = 0
+        shader.inputs["Emission Strength"].default_value = 0
+
+
+def light(name, location, size, power, colour=(1, 1, 1)):
+    data = bpy.data.lights.new(name, "AREA")
+    data.shape, data.size, data.size_y = "RECTANGLE", *size
+    data.energy, data.color = power, colour
+    ob = bpy.data.objects.new(name, data)
+    ob.location = location
+    ob.rotation_euler = (-Vector(location)).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.scene.collection.objects.link(ob)
+
+
+def still(objects, view, apart, path, samples, width):
+    scene = bpy.context.scene
+    direction, turn = view
+    rotation = Matrix.Rotation(math.radians(turn[2]), 4, "Z") @ Matrix.Rotation(math.radians(turn[0]), 4, "X")
+    if turn[0] < 30:
+        rotation = Matrix.Rotation(math.radians(turn[0]), 4, "X") @ Matrix.Rotation(math.radians(turn[2]), 4, "Z")
+    for ob, home in objects:
+        ob.matrix_world = rotation @ Matrix.Translation(home + (Vector(ob["explode"]) if apart else Vector()))
+    bpy.context.view_layer.update()
+    corners = [ob.matrix_world @ Vector(c) for ob, _ in objects for c in ob.bound_box]
+    centre = (Vector(map(min, zip(*corners))) + Vector(map(max, zip(*corners)))) / 2
+    radius = max((c - centre).length for c in corners)
+    for ob, _ in objects:
+        ob.matrix_world = Matrix.Scale(1 / radius, 4) @ Matrix.Translation(-centre) @ ob.matrix_world
+    camera = scene.camera
+    camera.location = Vector(direction).normalized() * 5
+    camera.rotation_euler = (-camera.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.view_layer.update()
+    points = [c for ob, _ in objects for c in (ob.matrix_world @ Vector(b) for b in ob.bound_box)]
+    location, _ = camera.camera_fit_coords(bpy.context.evaluated_depsgraph_get(), [v for p in points for v in p])
+    camera.location = location + Vector(direction).normalized() * 0.12
+    scene.render.resolution_x, scene.render.resolution_y = width, width * 3 // 4
+    scene.cycles.samples = samples
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def main():
+    name, folder = sys.argv[1], sys.argv[2]
+    kit.reset()
+    parts = [part.build() for part in PRODUCTS[name]()]
+    triangles = sum(len(p.vertices) - 2 for ob in parts for p in ob.data.polygons)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(folder, f"{name}.glb"), export_format="GLB", export_apply=True,
+                              export_extras=True, export_yup=True, export_image_format="WEBP", export_image_quality=80)
+    print(name, "parts", len(parts), "triangles", triangles)
+    if "--still" not in sys.argv:
+        return
+    samples, width = (int(v) for v in sys.argv[sys.argv.index("--still") + 1:][:2])
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.use_denoising = True
+    scene.render.film_transparent = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    world = bpy.data.worlds.new("Studio")
+    world.use_nodes = True
+    next(n for n in world.node_tree.nodes if n.type == "BACKGROUND").inputs[0].default_value = (0.010, 0.016, 0.032, 1)
+    scene.world = world
+    light("key", (-2.6, -2.4, 3.6), (2.4, 1.6), 210)
+    light("top", (0.6, 1.0, 4.2), (3.6, 0.7), 170, (0.86, 0.93, 1))
+    light("rim", (3.4, 1.8, 1.2), (0.5, 3.0), 150, (0.25, 0.52, 1))
+    light("fill", (1.6, -4.4, 1.4), (4.5, 0.9), 120, (0.80, 0.90, 1))
+    light("low", (-3.2, -1.6, -0.6), (0.5, 3.0), 45, (0.25, 0.55, 1))
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    camera.data.lens = 70
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    homes = [(ob, ob.location.copy()) for ob in parts]
+    whole = VIEWS["gpu"][0], (62, 0, -24)
+    whole = whole if name == "gpu" else VIEWS[name]
+
+    def shot(view, apart, label):
+        still(homes, view, apart, os.path.join(folder, f"{name}-{label}.png"), samples, width)
+
+    shot(whole, False, "whole")
+    shot(VIEWS[name], True, "apart")
+    shot(CLOSE[name], False, "close")
+    if name in WHITE:
+        paint_white(WHITE[name])
+        shot(whole, False, "white")
+        shot(CLOSE[name], False, "white-close")
+
+
+main()
