@@ -1,6 +1,6 @@
 # Website plan
 
-**Status: approved by the owner on 30 December 2026.** Step 1 is in progress. Each later step needs its own go-ahead.
+**Status: approved by the owner on 30 December 2026.** Step 1 is finished. Each later step needs its own go-ahead.
 
 ## The aim
 
