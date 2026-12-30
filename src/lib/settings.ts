@@ -29,7 +29,7 @@ export const settingSchemas = {
     address: text(300),
   }),
   theme: z.object({
-    background: colour("#080D18"),
+    background: colour("#000000"),
     surface: colour("#101D35"),
     primary: colour("#2563EB"),
     accent: colour("#4C8DFF"),
@@ -38,10 +38,11 @@ export const settingSchemas = {
     muted: colour("#8995AA"),
   }),
   home: z.object({
-    heading: text(90, "See what you’re paying for"),
+    heading: text(60, "See it whole."),
+    headingSecondLine: text(60, "Then see inside."),
     body: text(300, "Graphics cards, processors, motherboards, memory, keyboards and mice. Turn one around, look inside, then add it to your cart."),
     scenes: z.array(z.object({ model: z.enum(MODELS), visible: z.boolean().default(true), heading: text(80), body: text(400), href: link, imageId: id })).max(6).default([
-      scene("gpu", "The graphics card", "Three fans push air through a tall stack of fins. Copper pipes carry heat to it from one small chip.", "/shop/graphics-cards"),
+      scene("gpu", "Inside a graphics card", "One small chip does the work. Every other layer is there to power it, cool it or protect it.", "/shop/graphics-cards"),
       scene("keyboard", "The mechanical keyboard", "Every key has its own switch, spring and light, held square by a metal plate.", "/shop/gaming-keyboards"),
       scene("mouse", "The gaming mouse", "Light runs under the shell from the wheel to your palm. A small sensor beneath it reads the desk.", "/shop/gaming-mice"),
       scene("ram", "The memory", "Memory chips sit between two mirrored heat spreaders. The light bar above them glows through the top edge.", "/shop/gaming-ram"),

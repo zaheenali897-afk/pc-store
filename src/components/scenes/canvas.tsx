@@ -19,9 +19,6 @@ const DISTANCE = 10;
 const VIEW_HEIGHT = 2 * DISTANCE * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
 const WIDE = 1024;
 const HINGE = new THREE.Vector3(1, 0, 0);
-/** One slow turn of the opening product, in seconds, and the angle it starts from, which matches the still picture. */
-const TURN = 26;
-const FIRST_ANGLE = -0.49;
 
 /** side: -1 puts the product in the left column, 1 in the right. */
 export type SceneElement = { model: ModelName; element: HTMLElement; side: -1 | 1 };
@@ -35,10 +32,7 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
   const labels = useRef<{ box: HTMLElement; line: SVGLineElement; width: number }[]>([]);
   const trigger = useRef<ScrollTrigger>(null);
   const mirror = useMemo(() => createFloor(), []);
-  const spin = useRef(0);
   const sway = useRef({ x: 0, y: 0 });
-  // The first product also opens the page, standing beside the headline.
-  const hero = useMemo(() => stage.querySelector<HTMLElement>(`[data-hero="${model}"]`), [stage, model]);
 
   const rig = useMemo(() => {
     const states = new Map<string, PartState>();
@@ -78,7 +72,6 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     trigger.current = ScrollTrigger.create({ trigger: element, start: "top top", end: "bottom bottom", animation: rig.timeline, scrub: 0.7 });
     // The labels have no width until the section is marked ready.
     element.dataset.ready = "";
-    if (hero) hero.dataset.ready = "";
     labels.current = [...element.querySelectorAll<HTMLElement>("[data-label]")].map((box) => ({
       box,
       width: box.offsetWidth,
@@ -86,14 +79,13 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     }));
     return () => {
       delete element.dataset.ready;
-      delete hero?.dataset.ready;
       // The loaded model is kept for the next visit, so it goes back assembled.
       for (const { object, home } of rig.parts) {
         object.position.copy(home);
         object.rotation.set(0, 0, 0);
       }
     };
-  }, { dependencies: [element, hero, rig] });
+  }, { dependencies: [element, rig] });
 
   const point = useMemo(() => new THREE.Vector3(), []);
 
@@ -106,8 +98,7 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     // Outside its own section the model travels with the page, like the text beside it.
     const top = stage.offsetTop;
     const y = THREE.MathUtils.clamp(window.scrollY, top, top + stage.offsetHeight - size.height);
-    const opening = hero !== null && y < top + hero.offsetHeight;
-    const travel = opening ? (top - y) / size.height : y < scroll.start ? (scroll.start - y) / size.height : y > scroll.end ? (scroll.end - y) / size.height : 0;
+    const travel = y < scroll.start ? (scroll.start - y) / size.height : y > scroll.end ? (scroll.end - y) / size.height : 0;
     place.current.visible = Math.abs(travel) < 1.1;
     mirror.floor.visible = place.current.visible && reflections;
     if (!place.current.visible) return;
@@ -115,19 +106,15 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     const wide = size.width >= WIDE;
     const viewWidth = (VIEW_HEIGHT * size.width) / size.height;
     const fit = wide ? Math.min(1.12, viewWidth / 7.4) : Math.min(1, viewWidth / 4.1);
-    const zoom = opening ? (wide ? 1 : 0.95) : pose.zoom;
-    if (opening) place.current.position.set(wide ? viewWidth * 0.21 : 0, VIEW_HEIGHT * (wide ? 0.05 : 0.25) - travel * VIEW_HEIGHT, 0);
-    else place.current.position.set((wide ? column * viewWidth * 0.19 : 0) + pose.x * fit, (wide ? 0 : VIEW_HEIGHT * 0.16) + pose.y * fit - travel * VIEW_HEIGHT, 0);
+    const { zoom } = pose;
+    place.current.position.set((wide ? column * viewWidth * 0.19 : 0) + pose.x * fit, (wide ? 0 : VIEW_HEIGHT * 0.16) + pose.y * fit - travel * VIEW_HEIGHT, 0);
     place.current.scale.setScalar(fit * zoom);
 
-    // The opening product turns all the way round, slowest while it faces the visitor, and leans clearly towards the mouse.
-    spin.current += (step * Math.PI * 2) / TURN;
-    const yaw = opening ? FIRST_ANGLE + spin.current - 0.6 * Math.sin(spin.current) : pose.yaw;
-    const follow = window.matchMedia("(hover: hover)").matches ? (opening ? 3 : 1) : 0;
+    const follow = window.matchMedia("(hover: hover)").matches ? 1 : 0;
     sway.current.x = THREE.MathUtils.damp(sway.current.x, pointer.x * 0.1 * follow, 5, step);
     sway.current.y = THREE.MathUtils.damp(sway.current.y, pointer.y * 0.06 * follow, 5, step);
-    lean.current.rotation.set((opening ? 0.1 : pose.pitch) - sway.current.y, 0, opening ? 0 : pose.roll);
-    turn.current.rotation.y = yaw + sway.current.x;
+    lean.current.rotation.set(pose.pitch - sway.current.y, 0, pose.roll);
+    turn.current.rotation.y = pose.yaw + sway.current.x;
 
     for (const { object, state, home, away } of rig.parts) {
       // Tips around the model's own centre line, not the middle of the part.
@@ -147,9 +134,9 @@ function Model({ model, element, side: column, stage, shadows, reflections }: Sc
     mirror.floor.position.set(place.current.position.x, lowest - 0.05, 0);
     mirror.floor.scale.set(viewWidth * 0.95, 7, 1);
     // The floor drops out of the picture while the view is close to the parts.
-    mirror.strength.value = THREE.MathUtils.clamp(((opening ? 1.5 : 1.35) - zoom) / 0.3, 0, 1);
+    mirror.strength.value = THREE.MathUtils.clamp((1.35 - zoom) / 0.3, 0, 1);
 
-    const shown = !opening && travel === 0 && zoom < 1.1;
+    const shown = travel === 0 && zoom < 1.1;
     const edges = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
     for (const { object, corners } of shown ? rig.parts : []) {
       for (const corner of corners) {
@@ -242,7 +229,7 @@ function Lights({ shadows }: { shadows: boolean }) {
 export default function SceneCanvas({ scenes, stage, onTooSlow }: { scenes: SceneElement[]; stage: HTMLElement; onTooSlow: () => void }) {
   const [quality, setQuality] = useState(1);
   const [inView, setInView] = useState(true);
-  const [near, setNear] = useState<ModelName[]>([scenes[0].model]);
+  const [near, setNear] = useState<ModelName[]>([]);
 
   useEffect(() => {
     const visible = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));

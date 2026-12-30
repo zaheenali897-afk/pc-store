@@ -1,9 +1,10 @@
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { subscribe } from "@/app/actions/newsletter";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { ProductGrid } from "@/components/product-card";
 import { PARTS } from "@/components/scenes/parts";
+import { SmoothScroll } from "@/components/scenes/smooth-scroll";
 import { Stage } from "@/components/scenes/stage";
 import { Stars } from "@/components/stars";
 import { getCategories, getFeatured, getRecentReviews } from "@/lib/catalog";
@@ -17,10 +18,10 @@ type Side = "left" | "right";
 /** Where the text sits on wide screens, so the six products do not line up like a list. */
 const RISE = ["lg:bottom-[27svh]", "lg:bottom-[36svh]", "lg:bottom-[21svh]"];
 
-function Poster({ scene, view, className, }: { scene: SceneCopy; view: "whole" | "apart"; className: string }) {
+function Poster({ scene, className }: { scene: SceneCopy; className: string }) {
   return (
     <div className={`scene-poster absolute ${className}`}>
-      <Image src={scene.imageId ? mediaUrl(scene.imageId) : `/scenes/${scene.model}-${view}.webp`} alt="" fill priority={view === "whole"} sizes="(min-width: 1024px) 64vw, 100vw" className="object-contain p-4 lg:p-12" />
+      <Image src={scene.imageId ? mediaUrl(scene.imageId) : `/scenes/${scene.model}-apart.webp`} alt="" fill sizes="(min-width: 1024px) 64vw, 100vw" className="object-contain p-4 lg:p-12" />
     </div>
   );
 }
@@ -29,7 +30,7 @@ function Scene({ scene, side, rise }: { scene: SceneCopy; side: Side; rise: stri
   return (
     <section className="scene" aria-labelledby={`scene-${scene.model}`}>
       <div className="scene-view">
-        <Poster scene={scene} view="apart" className={`inset-x-0 top-0 h-[58%] lg:h-full ${side === "left" ? "lg:right-[36%]" : "lg:left-[36%]"}`} />
+        <Poster scene={scene} className={`inset-x-0 top-0 h-[58%] lg:h-full ${side === "left" ? "lg:right-[36%]" : "lg:left-[36%]"}`} />
         <div className="scene-labels pointer-events-none absolute inset-0 text-sm" aria-hidden="true">
           <svg className="absolute inset-0 size-full">
             {PARTS[scene.model].map((part) => <line key={part.mesh} data-line={part.mesh} stroke="var(--muted)" strokeOpacity="0.7" className="opacity-0 transition-opacity duration-300" />)}
@@ -52,17 +53,70 @@ function Scene({ scene, side, rise }: { scene: SceneCopy; side: Side; rise: stri
   );
 }
 
-function Hero({ home, scene }: { home: Settings["home"]; scene?: SceneCopy }) {
+/** Short lines over the film. `cue` says when each one is on screen, from 0 to 1 over the whole scroll. */
+const BEATS = [
+  { cue: "0.44 0.525", heading: "Three fans", body: "Curved blades pull cool air in and push it down through the card." },
+  { cue: "0.565 0.665", heading: "Under the fan", body: "Copper pipes run through a tall stack of thin metal fins." },
+  { cue: "0.725 0.82", heading: "Between the fins", body: "Heat spreads into the metal, and moving air carries it away." },
+];
+
+const LAYERS = [
+  { parts: "shroud", label: "Shroud" },
+  { parts: "fan1 fan2 fan3", label: "Fans" },
+  { parts: "heatsink", label: "Heatsink" },
+  { parts: "chip pcb", label: "Chip and board" },
+  { parts: "backplate", label: "Backplate" },
+];
+
+function FilmPoster({ name, imageId, priority = false }: { name: string; imageId?: string; priority?: boolean }) {
+  if (imageId) return <Image src={mediaUrl(imageId)} alt="" fill priority={priority} sizes="100vw" className="object-contain" />;
+  const { props: wide } = getImageProps({ src: `/scenes/${name}-wide.webp`, alt: "", width: 1920, height: 1080, sizes: "100vw", priority });
+  const { props: tall } = getImageProps({ src: `/scenes/${name}-tall.webp`, alt: "", width: 900, height: 1948, sizes: "100vw", priority });
   return (
-    <section className="relative min-h-[max(38rem,calc(100svh-6.5rem))]">
-      {scene && <Poster scene={scene} view="whole" className="inset-x-0 top-0 h-[27rem] lg:left-[42%] lg:h-full" />}
-      <div className="wrap-page flex min-h-[inherit] flex-col justify-end pb-10 lg:justify-center lg:pb-16">
-        <div className="relative max-w-[36rem]">
-          <h1 className="text-[clamp(2.6rem,5.6vw,5.5rem)] font-bold leading-[0.98]">{home.heading}</h1>
-          <p className="mt-5 max-w-md text-muted sm:text-lg lg:mt-7">{home.body}</p>
-          <div className="mt-7 flex flex-wrap gap-3 lg:mt-9">
-            <Link href="/shop" className="button-primary min-h-13 px-9 text-lg">Shop Now</Link>
-            {scene && <a href="#inside" className="button-quiet min-h-13 px-7 text-lg">Look inside</a>}
+    <picture>
+      <source media="(max-aspect-ratio: 1/1)" srcSet={tall.srcSet} sizes="100vw" />
+      <img {...wide} alt="" className="absolute inset-0 size-full object-cover" />
+    </picture>
+  );
+}
+
+function Hero({ home, scene }: { home: Settings["home"]; scene?: SceneCopy }) {
+  const opening = (
+    <div data-cue="0 0.06" className="film-opening wrap-page">
+      <h1 className="text-[clamp(2.2rem,min(7vw,11svh),6.5rem)] font-bold leading-[0.96]">{home.heading} <span className="block text-accent">{home.headingSecondLine}</span></h1>
+      <p className="mx-auto mt-5 max-w-lg text-muted sm:text-lg">{home.body}</p>
+      <Link href="/shop" className="button-primary mt-7 min-h-13 px-9 text-lg">Shop Now</Link>
+    </div>
+  );
+  if (!scene) return <div data-hero="" className="py-20">{opening}</div>;
+  const caption = "film-caption text-3xl sm:text-4xl lg:text-5xl";
+  return (
+    <section className="film" data-hero="" data-film={scene.model} aria-label={scene.heading}>
+      <div className="film-view">
+        <div className="film-cover">
+          <div className="scene-poster absolute inset-0"><FilmPoster name={`${scene.model}-film`} imageId={scene.imageId} priority /></div>
+          {opening}
+        </div>
+        <div className="film-apart"><FilmPoster name={`${scene.model}-layers`} /></div>
+        <div className="film-labels pointer-events-none absolute inset-0 text-xs sm:text-sm" aria-hidden="true">
+          <svg className="absolute inset-0 size-full">{LAYERS.map(({ parts }) => <line key={parts} data-line={parts} stroke="var(--muted)" strokeOpacity="0.8" opacity="0" />)}</svg>
+          {LAYERS.map(({ parts, label }) => <span key={parts} data-label={parts} className="absolute left-0 top-0 whitespace-nowrap leading-6 opacity-0">{label}</span>)}
+        </div>
+        <div className="film-beats">
+          <div data-cue="0.21 0.345" className="film-beat">
+            <h2 className={caption}>{scene.heading}</h2>
+            <p>{scene.body}</p>
+            <ul className="sr-only">{LAYERS.map(({ parts, label }) => <li key={parts}>{label}</li>)}</ul>
+          </div>
+          {BEATS.map(({ cue, heading, body }) => (
+            <div key={cue} data-cue={cue} className="film-beat">
+              <h2 className={caption}>{heading}</h2>
+              <p>{body}</p>
+            </div>
+          ))}
+          <div data-cue="0.925 1" className="film-closing wrap-page">
+            <h2 className="text-4xl sm:text-6xl lg:text-7xl">Back in one piece</h2>
+            <Link href={scene.href || "/shop"} className="button-primary mt-7 min-h-13 px-9 text-lg">See graphics cards</Link>
           </div>
         </div>
       </div>
@@ -73,21 +127,24 @@ function Hero({ home, scene }: { home: Settings["home"]; scene?: SceneCopy }) {
 export default async function HomePage() {
   const [settings, categories, featured, reviews] = await Promise.all([getSettings(), getCategories(), getFeatured(), getRecentReviews()]);
   const { home, promotions, store } = settings;
-  const scenes = home.scenes.filter((scene) => scene.visible);
+  const shown = home.scenes.filter((scene) => scene.visible);
+  // The graphics card opens the page with its own film. The others keep their place further down.
+  const film = shown.find((scene) => scene.model === "gpu");
+  const scenes = shown.filter((scene) => scene !== film);
   const offers = promotions.items.filter((item) => item.visible);
   const section = "wrap-page mt-24 sm:mt-32";
   const heading = "text-3xl sm:text-5xl";
 
   return (
     <>
+      <SmoothScroll />
+      <Stage><Hero home={home} scene={film} /></Stage>
       <Stage>
-        <div data-hero={scenes[0]?.model}><Hero home={home} scene={scenes[0]} /></div>
-
-        <section className="wrap-page relative pt-6" aria-labelledby="categories">
+        <section className="wrap-page relative pt-24 sm:pt-32" aria-labelledby="categories">
           <h2 id="categories" className={heading}>Shop by category</h2>
           <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
             {categories.map(({ slug, name, imageId }) => {
-              const scene = scenes.find((item) => item.href === `/shop/${slug}`);
+              const scene = shown.find((item) => item.href === `/shop/${slug}`);
               const picture = imageId ? mediaUrl(imageId) : scene && `/scenes/${scene.model}-whole.webp`;
               return (
                 <li key={slug}>

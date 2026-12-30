@@ -1,0 +1,256 @@
+"use client";
+
+import { Environment, Lightformer, PerformanceMonitor, useGLTF } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { gpuFilm } from "@/components/scenes/gpu-film";
+import { Lens, type LensState } from "@/components/scenes/lens";
+import { forced } from "@/components/scenes/stage";
+import type { ModelName } from "@/lib/settings";
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
+
+type Point = readonly [number, number, number];
+type Span = readonly [from: number, to: number];
+
+/** Where the camera is at one moment. `at` runs from 0 to 1 over the whole scroll. */
+export type Shot = { at: number; eye: Point; look: Point; up: Point; fov: number; fit: number; blur: number; light: number };
+
+export type FilmScript = {
+  model: ModelName;
+  stand: number;
+  shots: Shot[];
+  /** When the layers separate and when they are back together, and how far each one goes. */
+  apart: { open: Span; close: Span };
+  layers: Record<string, Point>;
+  /** One part that lifts off by itself. */
+  solo: { part: string; move: Point; tip: number; open: Span; close: Span };
+  spin: string[];
+};
+
+const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm };
+
+const ramp = (value: number, [from, to]: Span) => THREE.MathUtils.smootherstep(value, from, to);
+
+/** A smooth curve through every shot that never swings past one, so the camera cannot drift through a part. */
+function plotCamera(shots: Shot[]) {
+  const times = shots.map((shot) => shot.at);
+  const rows = shots.map(({ eye, look, up, fov, fit, blur, light }) => [...eye, ...look, ...up, fov, fit, blur, light]);
+  const slopes = rows.map((row, i) => row.map((value, channel) => {
+    if (i === 0 || i === rows.length - 1) return 0;
+    const before = times[i] - times[i - 1];
+    const after = times[i + 1] - times[i];
+    const a = (value - rows[i - 1][channel]) / before;
+    const b = (rows[i + 1][channel] - value) / after;
+    if (a * b <= 0) return 0;
+    const first = 2 * after + before;
+    const second = after + 2 * before;
+    return (first + second) / (first / a + second / b);
+  }));
+  const out = rows[0].slice();
+  return (time: number) => {
+    const last = Math.max(1, times.findIndex((moment) => moment >= time));
+    const i = (time >= times[times.length - 1] ? times.length - 1 : last) - 1;
+    const length = times[i + 1] - times[i];
+    const t = THREE.MathUtils.clamp((time - times[i]) / length, 0, 1);
+    const t2 = t * t;
+    const t3 = t2 * t;
+    for (let c = 0; c < out.length; c++) out[c] = (2 * t3 - 3 * t2 + 1) * rows[i][c] + (t3 - 2 * t2 + t) * length * slopes[i][c] + (3 * t2 - 2 * t3) * rows[i + 1][c] + (t3 - t2) * length * slopes[i + 1][c];
+    return out;
+  };
+}
+
+function Product({ script, section, lens, shadows }: { script: FilmScript; section: HTMLElement; lens: LensState; shadows: boolean }) {
+  const { scene } = useGLTF(`/scenes/${script.model}.glb`, false);
+  const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
+  const world = useThree((state) => state.scene);
+  const rig = useRef<THREE.Group>(null);
+  const progress = useRef(0);
+  const sway = useRef({ x: 0, y: 0 });
+  const page = useRef<{ cues: { element: HTMLElement; from: number; to: number }[]; labels: { text: HTMLElement; line: SVGLineElement; parts: string[]; width: number }[]; labelsShown: Span }>(null);
+
+  const { parts, shoot } = useMemo(() => ({
+    shoot: plotCamera(script.shots),
+    parts: scene.children.map((object) => {
+      const bounds = new THREE.Box3();
+      object.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        child.geometry.computeBoundingBox();
+        bounds.union(child.geometry.boundingBox);
+      });
+      const corners = Array.from({ length: 8 }, (_, n) => new THREE.Vector3(n & 1 ? bounds.max.x : bounds.min.x, n & 2 ? bounds.max.y : bounds.min.y, n & 4 ? bounds.max.z : bounds.min.z));
+      // The file keeps its own upright axis, so film directions are swapped to match it.
+      const local = ([x, y, z]: Point) => new THREE.Vector3(x, z, -y);
+      const solo = script.solo.part === object.name;
+      return { object, corners, home: object.position.clone(), away: local(script.layers[object.name] ?? [0, 0, 0]), lift: solo ? local(script.solo.move) : null };
+    }),
+  }), [scene, script]);
+
+  useEffect(() => {
+    scene.traverse((object) => { object.castShadow = object.receiveShadow = shadows; });
+  }, [scene, shadows]);
+
+  useGSAP(() => {
+    const film = { time: 0 };
+    ScrollTrigger.create({
+      trigger: section, start: "top top", end: "bottom bottom", scrub: 1,
+      animation: gsap.to(film, { time: 1, ease: "none", paused: true, onUpdate: () => { progress.current = film.time; } }),
+    });
+    section.dataset.ready = "";
+    page.current = {
+      cues: [...section.querySelectorAll<HTMLElement>("[data-cue]")].map((element) => {
+        const [from, to] = element.dataset.cue!.split(" ").map(Number);
+        return { element, from, to };
+      }),
+      labels: [...section.querySelectorAll<HTMLElement>("[data-label]")].map((text) => ({ text, parts: text.dataset.label!.split(" "), width: text.offsetWidth, line: section.querySelector<SVGLineElement>(`[data-line="${text.dataset.label}"]`)! })),
+      labelsShown: [script.apart.open[1] - 0.03, script.apart.close[0]],
+    };
+    return () => {
+      delete section.dataset.ready;
+      for (const { element } of page.current?.cues ?? []) element.removeAttribute("style");
+      // The loaded model is shared, so it goes back assembled.
+      for (const { object, home } of parts) {
+        object.position.copy(home);
+        object.rotation.set(0, 0, 0);
+      }
+    };
+  }, { dependencies: [section, parts, script] });
+
+  const scratch = useMemo(() => ({ look: new THREE.Vector3(), point: new THREE.Vector3(), side: new THREE.Vector3(), turn: new THREE.Quaternion() }), []);
+
+  useFrame(({ size, pointer }, delta) => {
+    if (!page.current || !rig.current) return;
+    const time = progress.current;
+    const step = Math.min(delta, 0.05);
+    const { look, point, side, turn } = scratch;
+
+    const [ex, ey, ez, lx, ly, lz, ux, uy, uz, fov, fit, blur, light] = shoot(time);
+    const aspect = size.width / size.height;
+    const back = 1 + fit * (Math.max(1, 1.5 / aspect) - 1) * 0.62;
+    // On a narrow screen the labels need the left side, so the layers move over.
+    const apart = ramp(time, script.apart.open) - ramp(time, script.apart.close);
+    look.set(lx - apart * (back - 1) * 0.42, ly * (1 + fit * (back - 1) * 0.7), lz);
+    camera.position.set(ex, ey, ez).sub(point.set(lx, ly, lz)).multiplyScalar(back).add(look);
+    camera.up.set(ux, uy, uz).normalize();
+
+    // A light handheld drift, and the mouse leans the view while the whole product is in shot.
+    const follow = window.matchMedia("(hover: hover)").matches ? fit : 0;
+    sway.current.x = THREE.MathUtils.damp(sway.current.x, pointer.x * follow, 3, step);
+    sway.current.y = THREE.MathUtils.damp(sway.current.y, pointer.y * follow, 3, step);
+    const reach = camera.position.distanceTo(look);
+    side.subVectors(look, camera.position).cross(camera.up).normalize();
+    camera.position.addScaledVector(side, -sway.current.x * reach * 0.09).addScaledVector(camera.up, -sway.current.y * reach * 0.06);
+    camera.lookAt(look);
+    camera.fov = fov;
+    camera.near = Math.min(0.1, reach * 0.004);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    lens.focus = reach;
+    lens.blur = blur;
+
+    // The lights stay behind and above the product as seen from the camera, and lag a little, so reflections slide.
+    turn.identity().slerp(camera.quaternion, 0.7);
+    rig.current.quaternion.copy(turn);
+    world.environmentRotation.setFromQuaternion(turn);
+    world.environmentIntensity = light;
+    for (const lamp of rig.current.children) if (lamp instanceof THREE.DirectionalLight) lamp.intensity = lamp.userData.power * light;
+
+    const lifted = ramp(time, script.solo.open) - ramp(time, script.solo.close);
+    for (const { object, home, away, lift } of parts) {
+      object.position.copy(home).addScaledVector(away, apart);
+      if (lift) {
+        object.position.addScaledVector(lift, lifted);
+        object.rotation.x = script.solo.tip * lifted;
+      }
+      if (script.spin.includes(object.name)) object.rotation.y -= step * (lift ? 1.6 * (1 - lifted) : 1.6);
+    }
+
+    for (const { element, from, to } of page.current.cues) {
+      const shown = (from <= 0 ? 1 : THREE.MathUtils.smoothstep(time, from, from + 0.02)) - (to >= 1 ? 0 : THREE.MathUtils.smoothstep(time, to - 0.02, to));
+      element.style.opacity = shown.toFixed(3);
+      element.style.visibility = shown > 0.01 ? "visible" : "hidden";
+      element.style.transform = `translateY(${((time < (from + to) / 2 ? 1 : -1) * (1 - shown) * 1.5).toFixed(2)}rem)`;
+    }
+
+    const [from, to] = page.current.labelsShown;
+    const legible = THREE.MathUtils.smoothstep(time, from, from + 0.02) * (1 - THREE.MathUtils.smoothstep(time, to - 0.02, to));
+    let lowest = 0;
+    scene.updateWorldMatrix(true, true);
+    for (const { text, line, parts: names, width } of page.current.labels) {
+      text.style.opacity = line.style.opacity = legible.toFixed(3);
+      if (legible === 0) continue;
+      // The line ends at the left edge of the layer.
+      let x = Infinity;
+      let y = 0;
+      for (const { object, corners } of parts) {
+        if (!names.includes(object.name)) continue;
+        for (const corner of corners) {
+          point.copy(corner).applyMatrix4(object.matrixWorld).project(camera);
+          const across = ((point.x + 1) / 2) * size.width;
+          if (across < x) { x = across; y = ((1 - point.y) / 2) * size.height; }
+        }
+      }
+      const left = Math.max(20, size.width / 2 - 640);
+      const top = Math.max(y, lowest + 30);
+      lowest = top;
+      text.style.transform = `translate(${left}px, ${top - 12}px)`;
+      line.setAttribute("x1", String(left + width + 10));
+      line.setAttribute("y1", String(top));
+      line.setAttribute("x2", String(Math.max(x - 4, left + width + 14)));
+      line.setAttribute("y2", String(y));
+    }
+  });
+
+  return (
+    <>
+      <group rotation-x={script.stand}><primitive object={scene} /></group>
+      <group ref={rig}>
+        <directionalLight position={[-3, 5, 4]} userData-power={0.9} color="#fff3e6" castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.012}>
+          <orthographicCamera attach="shadow-camera" args={[-2.4, 2.4, 2.4, -2.4, 0.5, 14]} />
+        </directionalLight>
+        <directionalLight position={[5, 3, -5]} userData-power={2.6} color="#ff9a4d" />
+        <directionalLight position={[-6, 1.5, -4]} userData-power={1.8} color="#ffb070" />
+      </group>
+      <Environment resolution={512} frames={1}>
+        <color attach="background" args={["#020203"]} />
+        <Lightformer form="rect" intensity={1.7} color="#fff1e2" position={[-1, 7, 2]} scale={[8, 1.6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={6} color="#ff9b52" position={[7, 2, -4]} scale={[1.4, 8, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={6} color="#ffb478" position={[-7, 1.5, -3.5]} scale={[1.2, 8, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2.4} color="#ffe9d6" position={[-4.5, 1, 7]} scale={[2, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={0.9} color="#a9bfff" position={[5, -1.5, 7]} scale={[4, 5, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={0.38} color="#fff0e0" position={[0, 0.5, 9]} scale={[14, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.8} color="#ffd2a8" position={[0, -6, -2]} scale={[9, 1, 1]} target={[0, 0, 0]} />
+      </Environment>
+    </>
+  );
+}
+
+export default function Film({ section, onTooSlow }: { section: HTMLElement; onTooSlow: () => void }) {
+  const [quality, setQuality] = useState(() => (matchMedia("(min-width: 1024px)").matches ? 1 : 0.6));
+  const [inView, setInView] = useState(true);
+  const lens = useMemo<LensState>(() => ({ focus: 5, blur: 0 }), []);
+  const script = FILMS[section.dataset.film as ModelName];
+
+  useEffect(() => {
+    const watcher = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    watcher.observe(section);
+    return () => watcher.disconnect();
+  }, [section]);
+
+  if (!script) return null;
+  return (
+    <Canvas aria-hidden="true" shadows="percentage" dpr={[1, 1 + 0.5 * quality]} frameloop={inView ? "always" : "never"} camera={{ far: 40, fov: 28, position: [0, 0, 6] }} gl={{ alpha: false, antialias: false }} eventSource={section} eventPrefix="client" style={{ pointerEvents: "none" }}>
+      <color attach="background" args={["#000"]} />
+      <PerformanceMonitor flipflops={3} onDecline={({ fps }) => !forced() && (fps < 14 ? onTooSlow() : setQuality((value) => Math.max(0, value - 0.34)))}>
+        <Suspense fallback={null}>
+          <Product script={script} section={section} lens={lens} shadows={quality > 0.3} />
+          <Lens state={lens} taps={quality > 0.8 ? 36 : quality > 0.3 ? 18 : 1} bloom={quality > 0.2} />
+        </Suspense>
+      </PerformanceMonitor>
+    </Canvas>
+  );
+}

@@ -34,9 +34,10 @@ export const SETTINGS: Record<SettingKey, { title: string; intro?: string; field
   home: {
     title: "Homepage",
     fields: [
-      text("heading", "Main heading"),
+      text("heading", "Main heading, first line"),
+      text("headingSecondLine", "Main heading, second line", "Shown in the accent colour."),
       long("body", "Main text"),
-      { name: "scenes", label: "3D scenes", type: "list", item: "scene", fixed: true, blank: {}, hint: "Use Up and Down to change the order on the page.", fields: [check("visible", "Show this scene"), text("heading", "Heading"), long("body", "Text"), href("Button link"), image("imageId", "Still picture", "Shown on slow phones and with reduced motion. Leave empty for the built-in one.")] },
+      { name: "scenes", label: "3D scenes", type: "list", item: "scene", fixed: true, blank: {}, hint: "The graphics card always opens the page. Use Up and Down to change the order of the others.", fields: [check("visible", "Show this scene"), text("heading", "Heading"), long("body", "Text"), href("Button link"), image("imageId", "Still picture", "Shown on slow phones and with reduced motion. Leave empty for the built-in one.")] },
       text("reasonsHeading", "Heading for the reasons"),
       { name: "reasons", label: "Reasons to buy here", type: "list", item: "reason", fields: [text("title", "Title"), long("body", "Text")], blank: { title: "", body: "" } },
       text("newsletterHeading", "Newsletter heading"),
