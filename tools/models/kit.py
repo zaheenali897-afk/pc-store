@@ -1,4 +1,4 @@
-"""Small modelling kit for the store's original hardware models. Units are decimetres, Z is up."""
+"""Small modelling kit for the homepage hardware models. Units are decimetres, Z is up."""
 import math
 import os
 import tempfile
@@ -8,6 +8,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont
+from shapely.geometry import Point, box
+from shapely.geometry.polygon import orient
 
 TMP = tempfile.mkdtemp()
 _materials = {}
@@ -84,31 +86,53 @@ def pcb(seed, size=(1024, 1024), base=(9, 14, 24), trace=(17, 29, 50)):
         x, y = int(rng.integers(0, w)), int(rng.integers(0, h))
         a, b = int(rng.integers(10, 44)), int(rng.integers(8, 26))
         c.rectangle([x, y, x + a, y + b], outline=(120, 132, 150), width=1)
-    return (
-        _image(f"pcb{seed}", np.asarray(colour) / 255),
-        _image(f"pcb{seed}_n", _normal_from_height(np.asarray(height) / 255.0, 1.6), data=True),
-    )
+    # The relief needs half the detail of the colour, which saves a third of the download.
+    relief = np.asarray(height.resize((w // 2, h // 2), Image.LANCZOS)) / 255
+    return _image(f"pcb{seed}", np.asarray(colour) / 255), _image(f"pcb{seed}_n", _normal_from_height(relief, 1.0), data=True)
 
 
-def legend_atlas(labels, cells=12):
-    """White key legends on black. Used as the glow map, so it also works as shine-through."""
-    size = 1536
-    cell = size // cells
-    image = Image.new("L", (size, size), 0)
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Archivo.ttf")
+
+
+def font(px, weight=800, width=125):
+    face = ImageFont.truetype(FONT, px)
+    face.set_variation_by_axes([weight, width])
+    return face
+
+
+def print_image(name, size, draw):
+    """Printed or etched markings: draw(d) paints on a clear sheet."""
+    image = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw(ImageDraw.Draw(image))
+    path = os.path.join(TMP, f"{name}.png")
+    image.save(path)
+    return bpy.data.images.load(path)
+
+
+def colour_image(name, array):
+    return _image(name, array)
+
+
+def legend_atlas(keys, cells=10):
+    """One cell for each key, in the colour its light has. Used as the glow map, like a shine-through legend."""
+    cell = 120
+    image = Image.new("RGB", (cells * cell, cells * cell))
     draw = ImageDraw.Draw(image)
-    for i, label in enumerate(labels):
-        px = 64 if len(label) == 1 else 38
-        font = ImageFont.load_default(px)
-        cx, cy = (i % cells + 0.5) * cell, (i // cells + 0.5) * cell
-        draw.text((cx, cy), label, fill=255, font=font, anchor="mm", stroke_width=1 if len(label) > 1 else 2, stroke_fill=255)
-    grey = np.asarray(image) / 255
-    return _image("legends", np.dstack([grey * 0.32, grey * 0.78, grey]))
+    for i, (label, colour) in enumerate(keys):
+        x, y = (i % cells + 0.5) * cell, (i // cells + 0.40) * cell
+        tint = tuple(int(255 * (0.30 + 0.70 * c)) for c in colour)
+        if label:
+            size = 54 if len(label) == 1 else min(34, 34 * 88 / font(34, 800, 112).getlength(label))
+            draw.text((x, y), label, fill=tint, font=font(size, 800, 112), anchor="mm")
+        else:
+            draw.rectangle([x - 16, y - 22, x + 16, y - 15], fill=tint)
+    return _image("legends", np.asarray(image) / 255)
 
 
 # ---------- materials ----------
 
 def mat(name, colour=(0.5, 0.5, 0.5), metal=0.0, rough=0.5, image=None, normal=None, bump=0.4,
-        glow=None, glow_image=None, strength=1.0, coat=0.0, alpha=1.0):
+        glow=None, glow_image=None, strength=1.0, coat=0.0, alpha=1.0, printed=None):
     if name in _materials:
         return _materials[name]
     m = bpy.data.materials.new(name)
@@ -129,6 +153,10 @@ def mat(name, colour=(0.5, 0.5, 0.5), metal=0.0, rough=0.5, image=None, normal=N
 
     if image:
         links.new(texture(image).outputs["Color"], p.inputs["Base Color"])
+    if printed:
+        sheet = texture(printed)
+        links.new(sheet.outputs["Color"], p.inputs["Base Color"])
+        links.new(sheet.outputs["Alpha"], p.inputs["Alpha"])
     if normal:
         nm = nodes.new("ShaderNodeNormalMap")
         nm.inputs["Strength"].default_value = bump
@@ -140,6 +168,8 @@ def mat(name, colour=(0.5, 0.5, 0.5), metal=0.0, rough=0.5, image=None, normal=N
         if glow_image:
             links.new(texture(glow_image).outputs["Color"], p.inputs["Emission Color"])
     _materials[name] = m
+    # Fine grain has to repeat often, or it looks like leather up close.
+    m["tile"] = 9.0 if normal and normal.name.startswith("grain") else 2.0
     return m
 
 
@@ -154,7 +184,8 @@ class Part:
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.materials = []
 
-    def _add(self, bm, material, bevel=0.0, segments=2, tile=2.0, planar=None, matrix=None, uv=None):
+    def _add(self, bm, material, bevel=0.0, segments=2, tile=None, planar=None, matrix=None, uv=None):
+        tile = tile or material.get("tile", 2.0)
         if bevel:
             edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > 0.6]
             bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=segments, profile=0.5,
@@ -207,8 +238,8 @@ class Part:
         turn = {"Z": Matrix(), "X": Matrix.Rotation(math.pi / 2, 4, "Y"), "Y": Matrix.Rotation(math.pi / 2, 4, "X")}[axis]
         return self._add(bm, material, bevel, matrix=Matrix.Translation(centre) @ turn, **kw)
 
-    def prism(self, outline, z0, z1, material, holes=(), bevel=0.006, matrix=None, **kw):
-        """Extrudes a 2D outline, with optional holes."""
+    def prism(self, outline, z0, z1, material, holes=(), bevel=0.006, matrix=None, lift=None, **kw):
+        """Extrudes a 2D outline, with optional holes. lift(x, y) raises the top, for slanted faces."""
         bm = bmesh.new()
         for loop in (outline, *holes):
             verts = [bm.verts.new((x, y, z0)) for x, y in loop]
@@ -217,9 +248,47 @@ class Part:
         filled = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=bm.edges[:])
         faces = [g for g in filled["geom"] if isinstance(g, bmesh.types.BMFace)]
         top = bmesh.ops.extrude_face_region(bm, geom=faces, use_keep_orig=True)
-        bmesh.ops.translate(bm, vec=(0, 0, z1 - z0), verts=[g for g in top["geom"] if isinstance(g, bmesh.types.BMVert)])
+        for v in (g for g in top["geom"] if isinstance(g, bmesh.types.BMVert)):
+            v.co.z += z1 - z0 + (lift(v.co.x, v.co.y) if lift else 0)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         return self._add(bm, material, bevel, matrix=matrix, **kw)
+
+    def shape(self, area, z0, z1, material, **kw):
+        """Extrudes a Shapely area."""
+        for piece in getattr(area, "geoms", [area]):
+            piece = orient(piece.simplify(0.0002))
+            self.prism(piece.exterior.coords[:-1], z0, z1, material, [hole.coords[:-1] for hole in piece.interiors], **kw)
+        return self
+
+    def drape(self, area, surface, thickness, material, cell=0.035, edge=0.010, **kw):
+        """Lays a 2D area over surface(x, y) as a panel with rounded edges."""
+        bm = bmesh.new()
+        rim = area.buffer(-edge)
+        x0, y0, x1, y1 = area.bounds
+        for region in (rim, area.difference(rim)):
+            for i in range(math.floor(x0 / cell), math.ceil(x1 / cell)):
+                for j in range(math.floor(y0 / cell), math.ceil(y1 / cell)):
+                    found = region.intersection(box(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell))
+                    for piece in getattr(found, "geoms", [found]):
+                        if piece.geom_type != "Polygon" or piece.area < 1e-7:
+                            continue
+                        verts = []
+                        for x, y in orient(piece).exterior.coords[:-1]:
+                            near = min(edge, area.exterior.distance(Point(x, y))) / edge
+                            verts.append(bm.verts.new((x, y, surface(x, y) - edge * 0.8 * (1 - near) ** 2)))
+                        bm.faces.new(verts)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.0004)
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thickness)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        return self._add(bm, material, **kw)
+
+    def label(self, centre, size, material, turn=0.0, tilt=None):
+        """A flat sheet for printed markings, facing up unless tilted."""
+        bm = bmesh.new()
+        w, h = size[0] / 2, size[1] / 2
+        bm.faces.new([bm.verts.new(c) for c in ((-w, -h, 0), (w, -h, 0), (w, h, 0), (-w, h, 0))])
+        matrix = Matrix.Translation(centre) @ (tilt or Matrix()) @ Matrix.Rotation(turn, 4, "Z")
+        return self._add(bm, material, matrix=matrix, uv=lambda co, n: (co.x / (2 * w) + 0.5, co.y / (2 * h) + 0.5))
 
     def tube(self, path, r, material, seg=10, closed=False, **kw):
         bm = bmesh.new()
@@ -273,6 +342,33 @@ class Part:
         weighted = ob.modifiers.new("Weighted", "WEIGHTED_NORMAL")
         weighted.keep_sharp = True
         return ob
+
+
+def shade(parts):
+    """Bakes how much light reaches each corner of a part into its vertex colours."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 24
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("Shade")
+    corners = [ob.matrix_world @ Vector(c) for ob in parts for c in ob.bound_box]
+    scene.world.light_settings.distance = 0.06 * max(max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3))
+    for ob in parts:
+        ob.data.color_attributes.new("Shade", "BYTE_COLOR", "POINT")
+        ob.hide_render = True
+    for ob in parts:
+        ob.hide_render = False
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
+        ob.select_set(False)
+        ob.hide_render = True
+        # Corners that touch another surface get no light at all, so the shade is kept partial.
+        shades = ob.data.color_attributes["Shade"].data
+        for corner in shades:
+            corner.color = (*(0.35 + 0.65 * c for c in corner.color[:3]), 1)
+    for ob in parts:
+        ob.hide_render = False
 
 
 def circle(cx, cy, r, seg=48):

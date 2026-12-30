@@ -2,7 +2,7 @@
 
 ## Built
 
-- Homepage with six original 3D products that come apart as you scroll, and still pictures where 3D is not suitable
+- Homepage with six 3D products, modelled from your photos, that come apart as you scroll, and still pictures where 3D is not suitable
 - Shop, search, filters, product pages with zoom and options, wishlist and reviews
 - Cart, discount codes, guest checkout, delivery options, tax, order tracking
 - Cash on delivery and bank transfer. Card payment through Stripe needs keys and a test payment

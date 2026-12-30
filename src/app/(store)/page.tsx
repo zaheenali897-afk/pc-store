@@ -12,30 +12,31 @@ import { mediaUrl } from "@/lib/site";
 
 type SceneCopy = Settings["home"]["scenes"][number];
 
-function Poster({ scene, view, priority }: { scene: SceneCopy; view: "whole" | "apart"; priority?: boolean }) {
+type Side = "left" | "right";
+
+const RISE = ["lg:bottom-[27svh]", "lg:bottom-[36svh]", "lg:bottom-[21svh]"];
+
+function Poster({ scene, view, className, priority }: { scene: SceneCopy; view: "whole" | "apart"; className: string; priority?: boolean }) {
   return (
-    <div className="scene-poster absolute inset-x-0 top-0 h-[58%] lg:left-[36%] lg:h-full">
-      <Image src={scene.imageId ? mediaUrl(scene.imageId) : `/scenes/${scene.model}-${view}.webp`} alt="" fill priority={priority} sizes="(min-width: 1024px) 64vw, 100vw" className="object-contain p-4 lg:p-16" />
+    <div className={`scene-poster absolute ${className}`}>
+      <Image src={scene.imageId ? mediaUrl(scene.imageId) : `/scenes/${scene.model}-${view}.webp`} alt="" fill priority={priority} sizes="(min-width: 1024px) 64vw, 100vw" className="object-contain p-4 lg:p-12" />
     </div>
   );
 }
 
-function SceneText({ children }: { children: React.ReactNode }) {
-  return <div className="wrap-page absolute inset-x-0 bottom-0 pb-10 sm:pb-16"><div className="max-w-md">{children}</div></div>;
-}
-
-function Scene({ scene }: { scene: SceneCopy }) {
+function Scene({ scene, side, rise }: { scene: SceneCopy; side: Side; rise: string }) {
   return (
     <section className="scene" aria-labelledby={`scene-${scene.model}`}>
       <div className="scene-view">
-        <Poster scene={scene} view="apart" />
+        <Poster scene={scene} view="apart" className={`inset-x-0 top-0 h-[58%] lg:h-full ${side === "left" ? "lg:right-[36%]" : "lg:left-[36%]"}`} />
         <div className="scene-labels pointer-events-none absolute inset-0 text-sm" aria-hidden="true">
           <svg className="absolute inset-0 size-full">
             {PARTS[scene.model].map((part) => <line key={part.mesh} data-line={part.mesh} stroke="var(--muted)" strokeOpacity="0.7" className="opacity-0 transition-opacity duration-300" />)}
           </svg>
           {PARTS[scene.model].map((part) => <span key={part.mesh} data-label={part.mesh} className="absolute left-0 top-0 whitespace-nowrap leading-6 opacity-0 transition-opacity duration-300">{part.label}</span>)}
         </div>
-        <SceneText>
+        <div className={`wrap-page absolute inset-x-0 bottom-0 pb-10 sm:pb-16 ${rise}`}>
+          <div data-copy className={`max-w-md ${side === "left" ? "lg:ml-auto" : ""}`}>
           <h2 id={`scene-${scene.model}`} className="text-4xl sm:text-5xl lg:text-6xl">{scene.heading}</h2>
           <p className="mt-4 text-muted sm:text-lg">{scene.body}</p>
           <div className="scene-parts mt-4 text-sm">
@@ -43,21 +44,25 @@ function Scene({ scene }: { scene: SceneCopy }) {
             <ul className="flex flex-wrap gap-x-5 gap-y-1">{PARTS[scene.model].map((part) => <li key={part.mesh}>{part.label}</li>)}</ul>
           </div>
           {scene.href && <Link href={scene.href} className="button-quiet mt-6">See what we stock</Link>}
-        </SceneText>
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
+/** Oversized lettering stands behind the first product. It is the only place on the page that does this. */
 function Intro({ home, scene }: { home: Settings["home"]; scene?: SceneCopy }) {
   return (
     <section className="scene-intro relative min-h-svh">
-      {scene && <Poster scene={scene} view="whole" priority />}
-      <SceneText>
-        <h1 className="text-[clamp(2.75rem,7.500vw,6.500rem)] lg:w-[min(46vw,44rem)]">{home.heading}</h1>
-        <p className="mt-5 text-muted sm:text-lg">{home.body}</p>
-        <Link href="/shop" className="button-primary mt-7">Browse the shop</Link>
-      </SceneText>
+      <div data-type className="absolute inset-x-0 top-0 -z-10 flex h-svh justify-center overflow-x-clip px-4 pt-[28svh] sm:pt-[32svh] lg:pt-[11svh]">
+        <h1 className={`hero-type text-balance text-center ${home.heading.length > 34 ? "text-[clamp(3rem,10vw,12rem)]" : "text-[clamp(4.5rem,15vw,19rem)]"}`}>{home.heading}</h1>
+      </div>
+      {scene && <Poster scene={scene} view="whole" className="inset-x-0 top-[13svh] mx-auto h-svh max-w-[58rem]" priority />}
+      <div data-lead className="wrap-page absolute inset-x-0 top-0 flex h-svh flex-col justify-end gap-6 pb-10 sm:pb-12 lg:flex-row lg:items-end lg:justify-between">
+        <p className="max-w-md text-muted sm:text-lg">{home.body}</p>
+        <Link href="/shop" className="button-primary self-start lg:self-auto">Browse the shop</Link>
+      </div>
     </section>
   );
 }
@@ -73,12 +78,16 @@ export default async function HomePage() {
   return (
     <>
       <Stage>
-        <div data-scene={first?.model}>
+        <div data-scene={first?.model} data-side="left">
           <Intro home={home} scene={first} />
-          {first && <Scene scene={first} />}
+          {first && <Scene scene={first} side="left" rise={RISE[0]} />}
         </div>
-        {rest.map((scene) => <div key={scene.model} data-scene={scene.model}><Scene scene={scene} /></div>)}
+        {rest.map((scene, index) => {
+          const side = index % 2 ? "left" : "right";
+          return <div key={scene.model} data-scene={scene.model} data-side={side}><Scene scene={scene} side={side} rise={RISE[(index + 1) % RISE.length]} /></div>;
+        })}
       </Stage>
+      <p className="wrap-page mt-10 text-sm text-muted">These 3D views are our own. Product names belong to their makers, and the layers inside are simplified.</p>
 
       <section className={section} aria-labelledby="categories">
         <h2 id="categories" className={heading}>Pick a part</h2>

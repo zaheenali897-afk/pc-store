@@ -110,17 +110,25 @@
 
 /* ---------- Homepage scenes ---------- */
 
+/* Tall and narrow, so the letters stay big behind the product. */
+.hero-type { font-stretch: 62%; font-weight: 800; line-height: 0.84; letter-spacing: -0.02em; color: #e9f0ff; }
+
+/* One column holds the product and the other its text, and they swap sides with every product. */
+[data-side="left"] { background: radial-gradient(56vw 74svh at 26% 45%, rgb(37 99 235 / 0.13), transparent 72%); }
+[data-side="right"] { background: radial-gradient(56vw 74svh at 76% 55%, rgb(0 140 255 / 0.10), transparent 72%); }
 .scene { position: relative; min-height: 100svh; }
 .scene-view { position: relative; min-height: 100svh; }
 .scene-poster { transition: opacity 700ms; }
 [data-ready] .scene-poster { opacity: 0; }
 .scene-labels { display: none; }
 [data-ready] .scene-labels { display: block; }
-[data-ready] .scene-parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (width < 640px) { [data-ready] .scene-labels { display: none; } }
+@media (width >= 640px) { [data-ready] .scene-parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .stage:not([data-still]) .scene { height: 300svh; }
-  .stage:not([data-still]) .scene-intro { height: 100svh; }
+  .stage:not([data-still]) .scene-intro { height: 250svh; }
+  @media (min-width: 1024px) { .stage:not([data-still]) [data-scene] + [data-scene] { margin-top: -18svh; } }
   .stage:not([data-still]) .scene-view { position: sticky; top: 0; height: 100svh; overflow: clip; }
 }
 

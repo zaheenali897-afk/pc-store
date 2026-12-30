@@ -60,13 +60,13 @@ test("search, filters and sorting work and keep their own address", async ({ pag
   await expect(page.getByRole("heading", { name: "Nothing matches" })).toBeVisible();
 });
 
-test("a guest chooses a colour, changes the cart, orders and tracks the order", async ({ page, browser }) => {
+test("a guest chooses an option, changes the cart, orders and tracks the order", async ({ page, browser }) => {
   await page.goto("/products/sample-lightweight-mouse");
   const picture = page.getByRole("button", { name: "Zoom in" }).locator("img");
   const before = await picture.getAttribute("src");
-  await page.getByText("White", { exact: true }).click();
+  await page.getByText("Cyan light", { exact: true }).click();
   await expect(picture).not.toHaveAttribute("src", before!);
-  await expect(page.getByText("SKU DEMO-MOU-WHT")).toBeVisible();
+  await expect(page.getByText("SKU DEMO-MOU-CYN")).toBeVisible();
   await page.getByLabel("Quantity").fill("2");
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByText("Added to your cart.")).toBeVisible();

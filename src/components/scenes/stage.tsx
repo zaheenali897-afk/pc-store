@@ -28,7 +28,7 @@ export function Stage({ children }: { children: React.ReactNode }) {
     // Waits for the page to settle, so the 3D code never competes with the first paint.
     const start = () => {
       if (!canRunScenes()) return setStill(true);
-      const list = [...stage.querySelectorAll<HTMLElement>("[data-scene]")].map((element) => ({ model: element.dataset.scene as ModelName, element }));
+      const list = [...stage.querySelectorAll<HTMLElement>("[data-scene]")].map((element) => ({ model: element.dataset.scene as ModelName, element, side: element.dataset.side === "left" ? -1 as const : 1 as const }));
       if (list.length) setScenes({ stage, list });
     };
     if (!("requestIdleCallback" in window)) {
@@ -55,7 +55,7 @@ export function Stage({ children }: { children: React.ReactNode }) {
   }, [scenes, still]);
 
   return (
-    <div ref={root} className="stage relative" data-still={still || undefined}>
+    <div ref={root} className="stage relative isolate" data-still={still || undefined}>
       {scenes && !still && (
         <div className="pointer-events-none sticky top-0 -mb-[100svh] h-svh">
           <SceneCanvas scenes={scenes.list} stage={scenes.stage} onTooSlow={() => setStill(!forced())} />

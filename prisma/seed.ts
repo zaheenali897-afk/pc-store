@@ -33,18 +33,18 @@ if ((await db.product.count()) === 0) {
     create: { slug: "sample-hardware", name: "Sample hardware", description: "This is not a real brand. It holds the sample products until you add your own." },
   });
 
-  for (const { model, category: slug, sku, price, compareAtPrice, stock, colours, specs, ...product } of products) {
+  for (const { model, category: slug, sku, price, compareAtPrice, stock, lights, specs, ...product } of products) {
     const category = await db.category.findUniqueOrThrow({ where: { slug } });
     const { id: productId } = await db.product.create({
       data: { ...product, specs: specs.map(([name, value]) => ({ name, value })), active: true, isDemo: true, categoryId: category.id, brandId: brand.id },
     });
-    const options = colours ? [["Black", "", "BLK"], ["White", "-white", "WHT"]] : [["Standard", "", "STD"]];
+    const options = lights ? [["Blue light", "", "BLU"], ["Cyan light", "-cyan", "CYN"]] : [["Standard", "", "STD"]];
     let position = 0;
     for (const [index, [name, suffix, code]] of options.entries()) {
       const variant = await db.variant.create({ data: { productId, name, sku: `${sku}-${code}`, price: price + index * 1000, compareAtPrice, stock: Math.ceil(stock / (index + 1)), position: index } });
       const files = suffix ? [`${model}${suffix}`, `${model}${suffix}-close`] : [`${model}-whole`, `${model}-close`];
       for (const file of files) {
-        const alt = `${product.name}${colours ? ` in ${name.toLowerCase()}` : ""}${file.endsWith("close") ? ", from another angle" : ""}`;
+        const alt = `${product.name}${lights ? ` with ${name.toLowerCase()}` : ""}${file.endsWith("close") ? ", from another angle" : ""}`;
         await db.productImage.create({ data: { productId, variantId: variant.id, mediaId: await picture(file, alt), position: position++ } });
       }
     }

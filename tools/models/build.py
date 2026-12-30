@@ -1,6 +1,7 @@
 """Builds one model: python build.py <product> <folder> [--still samples width]
+Needs: pip install bpy==5.3.1 pillow shapely
 
-Writes <product>.glb, and with --still also transparent studio images: whole, apart, close, and a white edition.
+Writes <product>.glb, and with --still also transparent studio images: whole, apart, close, and a second light colour where there is one.
 """
 import math
 import os
@@ -27,18 +28,19 @@ CLOSE = {
     "keyboard": ((0.0, -1.0, 1.4), (4, 0, 18)),
     "mouse": ((0.0, -1.0, 0.35), (6, 0, 75)),
     "ram": ((0.0, -1.0, 0.15), (90, 0, 24)),
-    "cpu": ((0.0, -1.0, 0.45), (0, 0, 20)),
+    "cpu": ((0.0, -1.0, 1.7), (0, 0, -14)),
     "motherboard": ((0.0, -1.0, 0.9), (12, 0, 28)),
 }
-WHITE = {"gpu": ("plastic", "dark_alu"), "keyboard": ("dark_alu", "keycap"), "mouse": ("shell",), "ram": ("dark_alu", "navy_alu")}
+# The photos show this product lit in two colours, so it gets a second set of pictures.
+SECOND_LIGHT = {"mouse": ("light_guide", (0.0, 0.85, 0.72, 1))}
 
 
-def paint_white(names):
-    for name in names:
-        shader = next(n for n in bpy.data.materials[name].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        shader.inputs["Base Color"].default_value = (0.62, 0.65, 0.70, 1)
-        shader.inputs["Metallic"].default_value = 0
-        shader.inputs["Emission Strength"].default_value = 0
+def relight(name, colour):
+    shader = next(n for n in bpy.data.materials[name].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    socket = shader.inputs["Emission Color"]
+    for link in list(socket.links):
+        bpy.data.materials[name].node_tree.links.remove(link)
+    socket.default_value = colour
 
 
 def light(name, location, size, power, colour=(1, 1, 1)):
@@ -82,9 +84,10 @@ def main():
     name, folder = sys.argv[1], sys.argv[2]
     kit.reset()
     parts = [part.build() for part in PRODUCTS[name]()]
+    kit.shade(parts)
     triangles = sum(len(p.vertices) - 2 for ob in parts for p in ob.data.polygons)
     bpy.ops.export_scene.gltf(filepath=os.path.join(folder, f"{name}.glb"), export_format="GLB", export_apply=True,
-                              export_extras=True, export_yup=True, export_image_format="WEBP", export_image_quality=80)
+                              export_extras=True, export_vertex_color="ACTIVE", export_yup=True, export_image_format="WEBP", export_image_quality=80)
     print(name, "parts", len(parts), "triangles", triangles)
     if "--still" not in sys.argv:
         return
@@ -111,8 +114,8 @@ def main():
     scene.collection.objects.link(camera)
     scene.camera = camera
     homes = [(ob, ob.location.copy()) for ob in parts]
-    whole = VIEWS["gpu"][0], (62, 0, -24)
-    whole = whole if name == "gpu" else VIEWS[name]
+    # The first product stands the way it does when the homepage opens.
+    whole = ((0.0, -1.0, 0.1), (90, 0, -19.5)) if name == "gpu" else VIEWS[name]
 
     def shot(view, apart, label):
         still(homes, view, apart, os.path.join(folder, f"{name}-{label}.png"), samples, width)
@@ -120,10 +123,10 @@ def main():
     shot(whole, False, "whole")
     shot(VIEWS[name], True, "apart")
     shot(CLOSE[name], False, "close")
-    if name in WHITE:
-        paint_white(WHITE[name])
-        shot(whole, False, "white")
-        shot(CLOSE[name], False, "white-close")
+    if name in SECOND_LIGHT:
+        relight(*SECOND_LIGHT[name])
+        shot(whole, False, "cyan")
+        shot(CLOSE[name], False, "cyan-close")
 
 
 main()
