@@ -1,7 +1,7 @@
 import type { ModelName } from "@/lib/settings";
 
 /** Whole-model pose. Pitch leans the top towards the viewer; x and y shift it in the frame. */
-export type Pose = { pitch: number; yaw: number; roll: number; zoom: number; x: number; y: number };
+type Pose = { pitch: number; yaw: number; roll: number; zoom: number; x: number; y: number };
 /** open: 0 is assembled, 1 is fully apart. tip turns a part on its own hinge. */
 export type PartState = { open: number; tip: number };
 
@@ -65,7 +65,7 @@ export const SEQUENCES: Record<ModelName, Sequence> = {
         .to(part("button_left", "button_right"), { open: 1, tip: -0.34, duration: 0.2, stagger: 0.03, ease: smooth }, 0.16)
         .to(part("wheel", "side_buttons", "frame", "switches", "sensor", "pcb", "base"), { open: 1, duration: 0.18, stagger: 0.02, ease: smooth }, 0.2)
         .to(pose, { zoom: 0.66, y: -0.72, duration: 0.24, ease: smooth }, 0.12)
-        .to(pose, { zoom: 1.15, pitch: 0.95, y: -0.55, duration: 0.18, ease: smooth }, 0.5)
+        .to(pose, { zoom: 0.86, pitch: 0.95, y: -0.62, duration: 0.18, ease: smooth }, 0.5)
         .to(pose, { zoom: 1, pitch: 0.42, y: -0.3, duration: 0.2, ease: smooth }, 0.76)
         .to(part("base", "pcb", "sensor", "switches", "frame", "side_buttons", "wheel", "button_right", "button_left", "shell"), { open: 0, tip: 0, duration: 0.16, stagger: 0.008, ease: smooth }, 0.74);
     },

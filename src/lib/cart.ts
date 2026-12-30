@@ -35,7 +35,7 @@ export const getCart = cache(async () => {
   if (user) return db.cart.findUnique({ where: { userId: user.id }, include: cartInclude });
   return id ? db.cart.findFirst({ where: { id, userId: null }, include: cartInclude }) : null;
 });
-export type Cart = NonNullable<Awaited<ReturnType<typeof getCart>>>;
+type Cart = NonNullable<Awaited<ReturnType<typeof getCart>>>;
 
 /** Finds or creates the cart. Only for server actions, because it can set the cookie. */
 export async function openCart() {
@@ -82,7 +82,6 @@ export async function priceCart(cart: Cart | null, shippingId?: string) {
       quantity: item.quantity,
       image: (variant.images[0] ?? variant.product.images[0])?.media ?? null,
       problem: !sellable ? "No longer sold" : variant.stock === 0 ? "Out of stock" : variant.stock < item.quantity ? `Only ${variant.stock} left` : null,
-      available: sellable ? Math.min(variant.stock, MAX_QUANTITY) : 0,
     };
   });
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);

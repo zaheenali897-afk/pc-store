@@ -206,9 +206,12 @@ export async function recordRefund(id: string, refund: { amount: number; reason:
   });
 }
 
-/** Gives back stock held by online orders that were never paid. */
+/** Gives back stock held by online orders that were never paid, and clears records nobody needs any more. */
 export async function releaseExpired() {
-  const expired = await db.order.findMany({ where: { status: "PENDING", expiresAt: { lt: new Date() } }, select: { id: true }, take: 20 });
+  const now = new Date();
+  await db.throttle.deleteMany({ where: { resetAt: { lt: now } } });
+  await db.cart.deleteMany({ where: { userId: null, updatedAt: { lt: new Date(now.getTime() - 60 * 86_400_000) } } });
+  const expired = await db.order.findMany({ where: { status: "PENDING", expiresAt: { lt: now } }, select: { id: true }, take: 20 });
   for (const { id } of expired) await cancelUnpaid(id);
 }
 

@@ -1,17 +1,18 @@
-# PC store
+# Gaming hardware store
 
-An online store for gaming PC components. "PC store" is a working name.
+A complete online store for gaming PC components: a scrolling 3D homepage, shop, checkout, customer accounts, blog and an admin area where the owner changes everything.
 
-- Rules: `CLAUDE.md`
-- Plan and progress: `docs/PLAN.md`
-- Installed skills: `docs/SKILLS.md`
+- Set up, connect services, go live, back up: `docs/SETUP.md`
+- What is protected and what is not: `docs/SECURITY.md`
+- What works and what is left: `docs/PLAN.md`
+- Rules for changing the code: `CLAUDE.md`
 
 ## Run it on a computer
 
-Needs Node 24 and an empty Postgres database.
+Needs Node 24 and an empty Postgres database (version 16 or newer).
 
-1. Copy `.env.example` to `.env` and fill it in.
-2. Install, prepare the database, and start:
+1. Copy `.env.example` to `.env` and fill in the first two values.
+2. Run these one after another:
 
 ```bash
 npm install
@@ -22,24 +23,28 @@ npm run db:deploy
 ```
 
 ```bash
+npm run db:demo
+```
+
+```bash
 npm run dev
+```
+
+`db:demo` adds six sample products and three articles. Leave it out for an empty store. Register an account in the store, then open the admin for it:
+
+```bash
+npm run admin -- you@example.com
 ```
 
 ## Checks
 
-`npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `npm run test:e2e`. GitHub runs all of them on every push, plus a security audit of the packages.
+| Command | What it checks |
+|---|---|
+| `npm run lint` and `npm run typecheck` | Code quality and types |
+| `npm test` | Prices, stock, orders, refunds and payment messages. Writes to the database and only runs against a local one |
+| `npm run build`, then `npm run test:e2e` | A real browser shops, signs up and runs the admin, on a computer and a phone. Needs the sample products |
 
-`npm test` reads the database in `.env`, so never point it at real data.
-
-## Hosting
-
-| Part | Where | Notes |
-|---|---|---|
-| Website | Vercel project `pc-store` | Every branch gets a private test address that needs a Vercel login |
-| Test database | Neon project `pc-store`, branch `test` | Used by all test addresses |
-| Real database | Neon project `pc-store`, branch `production` | Empty and not connected yet |
-
-Vercel runs database changes before each build (`vercel-build` in `package.json`). `main` has no database address in Vercel yet, so a build of `main` fails on purpose until the real one is added.
+GitHub runs all of them on every push, plus a security audit of the packages.
 
 ## Package notes
 

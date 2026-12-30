@@ -45,5 +45,5 @@ BLENDER_EXE="$PWD/tools/blender" python3 .claude/skills/blender-core/scripts/run
 ## Limits
 
 - `supply-chain-risk-auditor` needs `api.osv.dev`, `api.npmjs.org`, `api.deps.dev` and `api.scorecard.dev` allowed in the cloud environment.
-- Left out: `insecure-defaults` (a plugin that starts many agents, not a skill) and `stripe-best-practices` (the payment provider is not chosen).
+- Left out: `insecure-defaults` (a plugin that starts many agents, not a skill) and `stripe-best-practices` (not approved; Stripe is called directly).
 - With the `bpy` module, the `web` export preset does not compress meshes. Compress GLB files with `@gltf-transform/cli` when the site is built. There is no graphics card, so large renders are slow.

@@ -95,7 +95,7 @@ function Model({ model, element, stage, shadows }: SceneElement & { stage: HTMLE
 
     const wide = size.width >= WIDE;
     const viewWidth = (VIEW_HEIGHT * size.width) / size.height;
-    const fit = wide ? Math.min(1.12, viewWidth / 7.4) : Math.min(1, viewWidth / 3.5);
+    const fit = wide ? Math.min(1.12, viewWidth / 7.4) : Math.min(1, viewWidth / 4.1);
     place.current.position.set((wide ? viewWidth * 0.185 : 0) + pose.x * fit, (wide ? 0 : VIEW_HEIGHT * 0.16) + pose.y * fit - travel * VIEW_HEIGHT, 0);
     place.current.scale.setScalar(fit * pose.zoom);
 

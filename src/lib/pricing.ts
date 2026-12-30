@@ -1,4 +1,4 @@
-export type Line = { price: number; quantity: number };
+type Line = { price: number; quantity: number };
 export type CouponRule = {
   kind: string;
   value: number;
@@ -9,8 +9,8 @@ export type CouponRule = {
   uses: number;
   active: boolean;
 };
-export type ShippingRule = { price: number; freeFrom: number };
-export type TaxRule = { ratePercent: number; included: boolean; onShipping: boolean };
+type ShippingRule = { price: number; freeFrom: number };
+type TaxRule = { ratePercent: number; included: boolean; onShipping: boolean };
 
 export function couponProblem(coupon: CouponRule | null, subtotal: number, now: Date): string | null {
   if (!coupon || !coupon.active) return "This code is not valid.";
