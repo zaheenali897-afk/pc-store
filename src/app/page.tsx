@@ -7,7 +7,7 @@ export default async function HomePage() {
     <main className="mx-auto max-w-2xl px-6 py-16">
       <h1 className="text-3xl font-semibold">PC store</h1>
       <p className="mt-3 text-neutral-700">
-        This site is being built. The design comes in the next step.
+        This store is being built and is not open yet.
       </p>
       <h2 className="mt-10 text-xl font-semibold">Planned categories</h2>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
