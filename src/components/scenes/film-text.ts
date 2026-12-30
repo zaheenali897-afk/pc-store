@@ -66,4 +66,21 @@ export const FILM_TEXT: Partial<Record<ModelName, FilmText>> = {
     after: [{ cue: "0.745 0.82", heading: "Power delivery", body: "These small blocks help turn the power supply's voltage into the much lower one a processor needs." }],
     closing: { cue: "0.935 1", heading: "Everything in place", button: "See motherboards" },
   },
+  ram: {
+    opening: "0 0.085",
+    before: [{ cue: "0.18 0.29", heading: "Heat spreader", body: "The metal shell spreads heat from the chips beneath it." }],
+    apart: { cue: "0.385 0.49", heading: "Under the shell", body: "A soft pad fills the gap between the chips and the metal, so heat can cross." },
+    labels: [
+      { parts: "a:spreader_front", label: "Front shell" },
+      { parts: "a:pad_front", label: "Thermal pad" },
+      { parts: "a:chips_front", label: "Memory chips" },
+      { parts: "a:pcb a:contacts", label: "Circuit board" },
+      { parts: "a:spreader_back", label: "Back shell" },
+    ],
+    after: [
+      { cue: "0.53 0.61", heading: "Memory chips", body: "They hold what the computer is working on, and forget it when the power goes off." },
+      { cue: "0.79 0.88", heading: "Into the slots", body: "Power comes through the slot, so the lights only work once a stick is in." },
+    ],
+    closing: { cue: "0.945 1", heading: "Both sticks in", button: "See RAM" },
+  },
 };

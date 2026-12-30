@@ -11,6 +11,7 @@ import { cpuFilm } from "@/components/scenes/cpu-film";
 import { motherboardFilm } from "@/components/scenes/motherboard-film";
 import { gpuFilm } from "@/components/scenes/gpu-film";
 import { Lens, type LensState } from "@/components/scenes/lens";
+import { ramFilm } from "@/components/scenes/ram-film";
 import { forced } from "@/components/scenes/stage";
 import type { ModelName } from "@/lib/settings";
 
@@ -26,7 +27,13 @@ export type Shot = { at: number; eye: Point; look: Point; up: Point; fov: number
 export type Move = { parts: string[]; open: Span; close?: Span; shift?: Point; turn?: Point; pivot?: Point };
 
 /** One file. Directions in a film are x to the right, y away and z up, as the models were built. */
-type Prop = { file: string; at?: Point; from?: number };
+type Prop = {
+  file: string;
+  at?: Point;
+  from?: number;
+  /** Makes a copy, for a file used twice or shared with a neighbouring film. Its parts are then called "copy:part". */
+  copy?: string;
+};
 
 export type FilmScript = {
   props: Prop[];
@@ -42,15 +49,28 @@ export type FilmScript = {
   /** Everything else that moves, in order: each one carries the result of the ones before. */
   moves: Move[];
   spin: string[];
-  /** Materials that light up from inside, and the light they give off. */
-  glow?: { materials: Record<string, string>; at: Point; open: Span; close: Span };
+  /** Materials that light up from inside, and the light they give off. `flow` moves their colours along, in lengths per second. */
+  glow?: { materials: Record<string, string>; at: Point; color: string; power: number; open: Span; close?: Span; flow?: number };
   /** Lamps that each pass low over the product once. They take turns, so one light does the work. */
   sweeps?: { from: Point; to: Point; during: Span; power: number }[];
   /** For a product that lies flat and travels: the studio stays with the camera, with a soft light above that shows in level metal. */
   follow?: boolean;
+  /** Materials that are flat mirrors. Narrow lamps behind the camera slide streaks across them, and no lamp can fill one with glare. */
+  mirrors?: string[];
 };
 
-const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm, motherboard: motherboardFilm };
+const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm, motherboard: motherboardFilm, ram: ramFilm };
+
+/** Where each narrow lamp stands (across, and behind the camera), its width and its strength. */
+const STREAKS = [[-7.5, 8, 0.5, 2.2], [-4.6, 8, 1.3, 0.9], [-2.2, 8, 0.25, 2.6], [0.6, 8, 0.9, 0.8], [2.4, 8, 0.2, 2.4], [4.4, 8, 1.4, 1], [7.2, 8, 0.5, 2.2], [9, 4, 1.2, 0.9], [9, 1.6, 0.4, 2.2], [9, -0.6, 1.4, 0.9]] as const;
+
+const softenGlare: THREE.Material["onBeforeCompile"] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+    reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.6));
+    #ifdef USE_CLEARCOAT
+      clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.6));
+    #endif`);
+};
 
 const ramp = (value: number, [from, to]: Span) => THREE.MathUtils.smootherstep(value, from, to);
 
@@ -89,6 +109,13 @@ function plotCamera(shots: Shot[]) {
 
 function Product({ script, section, lens, shadows }: { script: FilmScript; section: HTMLElement; lens: LensState; shadows: boolean }) {
   const files = useGLTF(script.props.map(({ file }) => `/scenes/${file}.glb`), false);
+  const scenes = useMemo(() => files.map(({ scene }, index) => {
+    const { copy } = script.props[index];
+    if (!copy) return scene;
+    const own = scene.clone();
+    for (const part of own.children) part.name = `${copy}:${part.name}`;
+    return own;
+  }), [files, script]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const root = useRef<THREE.Group>(null);
   const glowLight = useRef<THREE.PointLight>(null);
@@ -103,13 +130,14 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
     const order = Object.keys(script.layers);
     const late = script.stagger ?? 0;
     const glowing = new Set<THREE.MeshStandardMaterial>();
-    const parts = files.flatMap(({ scene }) => scene.children).map((object) => {
+    const parts = scenes.flatMap((scene) => scene.children).map((object) => {
       const bounds = new THREE.Box3();
       object.traverse((child) => {
         if (!(child instanceof THREE.Mesh)) return;
         child.geometry.computeBoundingBox();
         bounds.union(child.geometry.boundingBox);
         if (script.glow?.materials[child.material.name]) glowing.add(child.material);
+        if (script.mirrors?.includes(child.material.name)) child.material.onBeforeCompile = softenGlare;
       });
       const corners = Array.from({ length: 8 }, (_, n) => new THREE.Vector3(n & 1 ? bounds.max.x : bounds.min.x, n & 2 ? bounds.max.y : bounds.min.y, n & 4 ? bounds.max.z : bounds.min.z));
       const moves = script.moves.filter((move) => move.parts.includes(object.name)).map((move) => {
@@ -125,10 +153,16 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
       return { object, corners, layer, home: object.position.clone(), away: local(script.layers[object.name] ?? [0, 0, 0]), moves, spin: script.spin.includes(object.name) ? { angle: 0 } : null };
     });
     return { shoot: plotCamera(script.shots), parts, glowing: [...glowing] };
-  }, [files, script]);
+  }, [scenes, script]);
 
   useEffect(() => {
-    for (const material of glowing) material.emissive.set(script.glow!.materials[material.name]);
+    for (const material of glowing) {
+      material.userData.strength ??= material.emissiveIntensity;
+      material.emissive.set(script.glow!.materials[material.name]);
+      if (!script.glow!.flow || !material.emissiveMap) continue;
+      material.emissiveMap.wrapS = THREE.MirroredRepeatWrapping;
+      material.emissiveMap.needsUpdate = true;
+    }
   }, [glowing, script]);
 
   useEffect(() => {
@@ -232,8 +266,11 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
     root.current?.children.forEach((prop, index) => { prop.visible = time >= (script.props[index].from ?? 0); });
     if (script.glow && glowLight.current) {
       const lit = amount(time, script.glow);
-      glowLight.current.intensity = lit * 1.1;
-      for (const material of glowing) material.emissiveIntensity = lit;
+      glowLight.current.intensity = lit * script.glow.power;
+      for (const material of glowing) {
+        material.emissiveIntensity = lit * material.userData.strength;
+        if (script.glow.flow && material.emissiveMap) material.emissiveMap.offset.x = (material.emissiveMap.offset.x - step * script.glow.flow) % 2;
+      }
     }
 
     for (const { element, from, to } of page.current.cues) {
@@ -276,9 +313,9 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
     <>
       {/* Stands the files up, so the axes match the ones the films are written in. */}
       <group ref={root} rotation-x={Math.PI / 2} scale={script.scale}>
-        {files.map(({ scene }, index) => <group key={script.props[index].file} position={local(script.props[index].at ?? [0, 0, 0])}><primitive object={scene} /></group>)}
+        {scenes.map((scene, index) => <group key={index} position={local(script.props[index].at ?? [0, 0, 0])}><primitive object={scene} /></group>)}
       </group>
-      {script.glow && <pointLight ref={glowLight} position={script.glow.at} color="#ff9a4d" intensity={0} distance={4} />}
+      {script.glow && <pointLight ref={glowLight} position={script.glow.at} color={script.glow.color} intensity={0} distance={4} />}
       {script.sweeps && <pointLight ref={sweepLight} color="#ffd9b0" intensity={0} distance={5} />}
       <group ref={rig}>
         <directionalLight position={[-3, 5, 4]} userData-power={0.9} color="#fff3e6" castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.012}>
@@ -293,7 +330,9 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         <Lightformer form="rect" intensity={6} color="#ff9b52" position={[7, 2, -4]} scale={[1.4, 8, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={6} color="#ffb478" position={[-7, 1.5, -3.5]} scale={[1.2, 8, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={2.4} color="#ffe9d6" position={[-4.5, 1, 7]} scale={[2, 7, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={0.9} color="#a9bfff" position={[5, -1.5, 7]} scale={[4, 5, 1]} target={[0, 0, 0]} />
+        {script.mirrors
+          ? STREAKS.map(([x, z, width, power]) => <Lightformer key={`${x} ${z}`} form="rect" intensity={power} color="#ffe2c6" position={[x, 0, z]} rotation={[0, Math.atan2(-x, -z), 0.3]} scale={[width, 16, 1]} />)
+          : <Lightformer form="rect" intensity={0.9} color="#a9bfff" position={[5, -1.5, 7]} scale={[4, 5, 1]} target={[0, 0, 0]} />}
         <Lightformer form="rect" intensity={0.38} color="#fff0e0" position={[0, 0.5, 9]} scale={[14, 7, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.8} color="#ffd2a8" position={[0, -6, -2]} scale={[9, 1, 1]} target={[0, 0, 0]} />
         {script.follow && <Lightformer form="rect" intensity={1.15} color="#ffe6cc" position={[0.8, 6.5, -2.6]} scale={[7, 3, 1]} target={[0, 0, 0]} />}

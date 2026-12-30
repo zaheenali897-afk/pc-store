@@ -55,24 +55,4 @@ export const SEQUENCES: Record<SceneModel, Sequence> = {
         .to(part("base", "pcb", "sensor", "switches", "cable", "frame", "wheel", "button_right", "button_left", "shell"), { open: 0, tip: 0, duration: 0.16, stagger: 0.008, ease: smooth }, 0.74);
     },
   },
-  // The aluminium sides fold down like petals around the board while the light lifts away.
-  ram: {
-    scale: 2.75,
-    labels: "columns",
-    stand: Math.PI / 2,
-    start: { ...base, pitch: 0.1, yaw: 0.62, y: -0.2 },
-    play(timeline, pose, part) {
-      timeline
-        .to(pose, { yaw: -0.5, pitch: 0.34, zoom: 0.68, y: -0.5, duration: 0.42, ease: smooth }, 0.04)
-        .to(part("spreader_front"), { open: 0.35, tip: 1.02, duration: 0.24, ease: smooth }, 0.12)
-        .to(part("spreader_back"), { open: 0.35, tip: -1.02, duration: 0.24, ease: smooth }, 0.16)
-        .to(part("pad_front"), { open: 0.45, tip: 0.6, duration: 0.2, ease: smooth }, 0.18)
-        .to(part("pad_back"), { open: 0.45, tip: -0.6, duration: 0.2, ease: smooth }, 0.2)
-        .to(part("diffuser", "leds"), { open: 1, duration: 0.18, stagger: 0.03, ease: "power2.out" }, 0.22)
-        .to(part("chips_front", "chips_back"), { open: 0.7, duration: 0.16, ease: smooth }, 0.3)
-        .to(pose, { yaw: 0.28, pitch: 0.16, zoom: 1.24, x: 0.5, y: -0.5, duration: 0.2, ease: smooth }, 0.5)
-        .to(pose, { yaw: Math.PI * 2 - 0.42, pitch: 0.1, zoom: 1, x: 0, y: -0.2, duration: 0.3, ease: smooth }, 0.7)
-        .to(part("chips_front", "chips_back", "pad_front", "pad_back", "spreader_front", "spreader_back", "leds", "diffuser"), { open: 0, tip: 0, duration: 0.18, stagger: 0.008, ease: smooth }, 0.7);
-    },
-  },
 };

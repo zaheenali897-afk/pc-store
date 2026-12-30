@@ -56,5 +56,5 @@ export const cpuFilm: FilmScript = {
     { parts: ["lever"], open: [-1, -0.5], close: [0.9, 0.935], turn: [-1.5, 0, 0], pivot: [0, 0.25, -0.03] },
   ],
   spin: [],
-  glow: { materials: { block0: "#ff7a2a", block1: "#ffb066", block2: "#b8481a", cache_cells: "#ff8c3a", gilt: "#6b2f10" }, at: [0.5, 0.3, 1.2], open: [0.31, 0.38], close: [0.6, 0.65] },
+  glow: { materials: { block0: "#ff7a2a", block1: "#ffb066", block2: "#b8481a", cache_cells: "#ff8c3a", gilt: "#6b2f10" }, at: [0.5, 0.3, 1.2], color: "#ff9a4d", power: 1.1, open: [0.31, 0.38], close: [0.6, 0.65] },
 };
