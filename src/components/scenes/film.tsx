@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { cpuFilm } from "@/components/scenes/cpu-film";
 import { gpuFilm } from "@/components/scenes/gpu-film";
 import { Lens, type LensState } from "@/components/scenes/lens";
 import { forced } from "@/components/scenes/stage";
@@ -20,21 +21,38 @@ type Span = readonly [from: number, to: number];
 /** Where the camera is at one moment. `at` runs from 0 to 1 over the whole scroll. */
 export type Shot = { at: number; eye: Point; look: Point; up: Point; fov: number; fit: number; blur: number; light: number };
 
+/** Parts that travel together, there and back. `turn` is an axis whose length is the angle, and it goes around `pivot`. */
+export type Move = { parts: string[]; open: Span; close?: Span; shift?: Point; turn?: Point; pivot?: Point };
+
+/** One file. Directions in a film are x to the right, y away and z up, as the models were built. */
+type Prop = { file: string; at?: Point; from?: number };
+
 export type FilmScript = {
-  model: ModelName;
-  stand: number;
+  props: Prop[];
+  scale: number;
   shots: Shot[];
+  /** When the part labels show. */
+  labels: Span;
   /** When the layers separate and when they are back together, and how far each one goes. */
   apart: { open: Span; close: Span };
   layers: Record<string, Point>;
-  /** One part that lifts off by itself. */
-  solo: { part: string; move: Point; tip: number; open: Span; close: Span };
+  /** Everything else that moves, in order: each one carries the result of the ones before. */
+  moves: Move[];
   spin: string[];
+  /** Materials that light up from inside, and the light they give off. */
+  glow?: { materials: Record<string, string>; at: Point; open: Span; close: Span };
+  /** For a product that lies flat and travels: the studio stays with the camera, with a soft light above that shows in level metal. */
+  follow?: boolean;
 };
 
-const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm };
+const FILMS: Partial<Record<ModelName, FilmScript>> = { gpu: gpuFilm, cpu: cpuFilm };
 
 const ramp = (value: number, [from, to]: Span) => THREE.MathUtils.smootherstep(value, from, to);
+
+/** The files keep their own upright axis, so film directions are swapped to match it. */
+const local = ([x, y, z]: Point) => new THREE.Vector3(x, z, -y);
+
+const amount = (time: number, { open, close }: { open: Span; close?: Span }) => ramp(time, open) - (close ? ramp(time, close) : 0);
 
 /** A smooth curve through every shot that never swings past one, so the camera cannot drift through a part. */
 function plotCamera(shots: Shot[]) {
@@ -65,34 +83,44 @@ function plotCamera(shots: Shot[]) {
 }
 
 function Product({ script, section, lens, shadows }: { script: FilmScript; section: HTMLElement; lens: LensState; shadows: boolean }) {
-  const { scene } = useGLTF(`/scenes/${script.model}.glb`, false);
+  const files = useGLTF(script.props.map(({ file }) => `/scenes/${file}.glb`), false);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
+  const root = useRef<THREE.Group>(null);
+  const glowLight = useRef<THREE.PointLight>(null);
   const world = useThree((state) => state.scene);
   const rig = useRef<THREE.Group>(null);
   const progress = useRef(0);
   const sway = useRef({ x: 0, y: 0 });
   const page = useRef<{ cues: { element: HTMLElement; from: number; to: number }[]; labels: { text: HTMLElement; line: SVGLineElement; parts: string[]; width: number }[]; labelsShown: Span }>(null);
 
-  const { parts, shoot } = useMemo(() => ({
-    shoot: plotCamera(script.shots),
-    parts: scene.children.map((object) => {
+  const { parts, shoot, glowing } = useMemo(() => {
+    const glowing = new Set<THREE.MeshStandardMaterial>();
+    const parts = files.flatMap(({ scene }) => scene.children).map((object) => {
       const bounds = new THREE.Box3();
       object.traverse((child) => {
         if (!(child instanceof THREE.Mesh)) return;
         child.geometry.computeBoundingBox();
         bounds.union(child.geometry.boundingBox);
+        if (script.glow?.materials[child.material.name]) glowing.add(child.material);
       });
       const corners = Array.from({ length: 8 }, (_, n) => new THREE.Vector3(n & 1 ? bounds.max.x : bounds.min.x, n & 2 ? bounds.max.y : bounds.min.y, n & 4 ? bounds.max.z : bounds.min.z));
-      // The file keeps its own upright axis, so film directions are swapped to match it.
-      const local = ([x, y, z]: Point) => new THREE.Vector3(x, z, -y);
-      const solo = script.solo.part === object.name;
-      return { object, corners, home: object.position.clone(), away: local(script.layers[object.name] ?? [0, 0, 0]), lift: solo ? local(script.solo.move) : null };
-    }),
-  }), [scene, script]);
+      const moves = script.moves.filter((move) => move.parts.includes(object.name)).map((move) => {
+        const axis = local(move.turn ?? [0, 0, 0]);
+        const angle = axis.length();
+        return { move, shift: local(move.shift ?? [0, 0, 0]), pivot: local(move.pivot ?? [0, 0, 0]), angle, axis: axis.normalize() };
+      });
+      return { object, corners, home: object.position.clone(), away: local(script.layers[object.name] ?? [0, 0, 0]), moves, spin: script.spin.includes(object.name) ? { angle: 0 } : null };
+    });
+    return { shoot: plotCamera(script.shots), parts, glowing: [...glowing] };
+  }, [files, script]);
 
   useEffect(() => {
-    scene.traverse((object) => { object.castShadow = object.receiveShadow = shadows; });
-  }, [scene, shadows]);
+    for (const material of glowing) material.emissive.set(script.glow!.materials[material.name]);
+  }, [glowing, script]);
+
+  useEffect(() => {
+    for (const { object } of parts) object.traverse((child) => { child.castShadow = child.receiveShadow = shadows; });
+  }, [parts, shadows]);
 
   useGSAP(() => {
     const film = { time: 0 };
@@ -107,7 +135,7 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         return { element, from, to };
       }),
       labels: [...section.querySelectorAll<HTMLElement>("[data-label]")].map((text) => ({ text, parts: text.dataset.label!.split(" "), width: text.offsetWidth, line: section.querySelector<SVGLineElement>(`[data-line="${text.dataset.label}"]`)! })),
-      labelsShown: [script.apart.open[1] - 0.03, script.apart.close[0]],
+      labelsShown: script.labels,
     };
     return () => {
       delete section.dataset.ready;
@@ -115,7 +143,7 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
       // The loaded model is shared, so it goes back assembled.
       for (const { object, home } of parts) {
         object.position.copy(home);
-        object.rotation.set(0, 0, 0);
+        object.quaternion.identity();
       }
     };
   }, { dependencies: [section, parts, script] });
@@ -153,20 +181,40 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
     lens.blur = blur;
 
     // The lights stay behind and above the product as seen from the camera, and lag a little, so reflections slide.
-    turn.identity().slerp(camera.quaternion, 0.7);
+    turn.identity().slerp(camera.quaternion, script.follow ? 1 : 0.7);
     rig.current.quaternion.copy(turn);
     world.environmentRotation.setFromQuaternion(turn);
     world.environmentIntensity = light;
-    for (const lamp of rig.current.children) if (lamp instanceof THREE.DirectionalLight) lamp.intensity = lamp.userData.power * light;
+    if (script.follow) rig.current.position.copy(look);
+    for (const lamp of rig.current.children) {
+      if (!(lamp instanceof THREE.DirectionalLight)) continue;
+      lamp.intensity = lamp.userData.power * light;
+      lamp.target.position.copy(rig.current.position);
+      lamp.target.updateMatrixWorld();
+    }
 
-    const lifted = ramp(time, script.solo.open) - ramp(time, script.solo.close);
-    for (const { object, home, away, lift } of parts) {
+    for (const { object, home, away, moves, spin } of parts) {
       object.position.copy(home).addScaledVector(away, apart);
-      if (lift) {
-        object.position.addScaledVector(lift, lifted);
-        object.rotation.x = script.solo.tip * lifted;
+      object.quaternion.identity();
+      let still = 1;
+      if (spin) {
+        for (const { move } of moves) still -= amount(time, move);
+        spin.angle -= step * 1.6 * still;
+        object.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, spin.angle);
       }
-      if (script.spin.includes(object.name)) object.rotation.y -= step * (lift ? 1.6 * (1 - lifted) : 1.6);
+      for (const { move, shift, pivot, angle, axis } of moves) {
+        const done = amount(time, move);
+        if (done === 0) continue;
+        turn.setFromAxisAngle(axis, angle * done);
+        object.position.sub(pivot).applyQuaternion(turn).add(pivot).addScaledVector(shift, done);
+        object.quaternion.premultiply(turn);
+      }
+    }
+    root.current?.children.forEach((prop, index) => { prop.visible = time >= (script.props[index].from ?? 0); });
+    if (script.glow && glowLight.current) {
+      const lit = amount(time, script.glow);
+      glowLight.current.intensity = lit * 1.1;
+      for (const material of glowing) material.emissiveIntensity = lit;
     }
 
     for (const { element, from, to } of page.current.cues) {
@@ -179,7 +227,7 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
     const [from, to] = page.current.labelsShown;
     const legible = THREE.MathUtils.smoothstep(time, from, from + 0.02) * (1 - THREE.MathUtils.smoothstep(time, to - 0.02, to));
     let lowest = 0;
-    scene.updateWorldMatrix(true, true);
+    if (legible > 0) root.current?.updateWorldMatrix(true, true);
     for (const { text, line, parts: names, width } of page.current.labels) {
       text.style.opacity = line.style.opacity = legible.toFixed(3);
       if (legible === 0) continue;
@@ -207,7 +255,11 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
 
   return (
     <>
-      <group rotation-x={script.stand}><primitive object={scene} /></group>
+      {/* Stands the files up, so the axes match the ones the films are written in. */}
+      <group ref={root} rotation-x={Math.PI / 2} scale={script.scale}>
+        {files.map(({ scene }, index) => <group key={script.props[index].file} position={local(script.props[index].at ?? [0, 0, 0])}><primitive object={scene} /></group>)}
+      </group>
+      {script.glow && <pointLight ref={glowLight} position={script.glow.at} color="#ff9a4d" intensity={0} distance={4} />}
       <group ref={rig}>
         <directionalLight position={[-3, 5, 4]} userData-power={0.9} color="#fff3e6" castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.012}>
           <orthographicCamera attach="shadow-camera" args={[-2.4, 2.4, 2.4, -2.4, 0.5, 14]} />
@@ -224,6 +276,7 @@ function Product({ script, section, lens, shadows }: { script: FilmScript; secti
         <Lightformer form="rect" intensity={0.9} color="#a9bfff" position={[5, -1.5, 7]} scale={[4, 5, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={0.38} color="#fff0e0" position={[0, 0.5, 9]} scale={[14, 7, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.8} color="#ffd2a8" position={[0, -6, -2]} scale={[9, 1, 1]} target={[0, 0, 0]} />
+        {script.follow && <Lightformer form="rect" intensity={1.15} color="#ffe6cc" position={[0.8, 6.5, -2.6]} scale={[7, 3, 1]} target={[0, 0, 0]} />}
       </Environment>
     </>
   );

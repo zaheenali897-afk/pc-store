@@ -1,4 +1,4 @@
-"""The six homepage products, modelled from the owner's reference photos. Each function returns its movable parts.
+"""The six homepage products and the processor's socket, modelled from the owner's reference photos. Each function returns its movable parts.
 
 Outside: shape, proportions, colours and printed names follow the photos. Maker names are set in plain type, and
 logo artwork is left out. Inside: typical construction for that kind of part, because the photos do not show it.
@@ -631,16 +631,35 @@ def cpu():
     gilt = mat("gilt", (0.80, 0.60, 0.30), 1, 0.20)
     io = Part("io_die", (0, 0, 0.30))
     io.box((0, 0.052, 0.0088), (0.128, 0.094, 0.0070), silicon, 0.0008)
-    io.box((0, 0.052, 0.0125), (0.122, 0.088, 0.0006), gilt, 0)
     cache = Part("cache_die", (0, 0, 0.30))
     cache.box((0, -0.060, 0.0070), (0.106, 0.068, 0.0034), mat("cache", (0.05, 0.16, 0.34), 0.8, 0.14, coat=0.6), 0.0004)
     for i in range(12):
         cache.box((-0.044 + i * 0.008, -0.060, 0.0088), (0.0050, 0.056, 0.0003), mat("cache_cells", (0.12, 0.42, 0.62), 0.8, 0.16), 0)
     die = Part("die", (0, 0, 0.375))
     die.box((0, -0.060, 0.0106), (0.106, 0.066, 0.0036), silicon, 0.0005)
-    tones = [(0.06, 0.15, 0.42), (0.03, 0.26, 0.52)]
+    tones = [mat(f"block{i}", tone, 0.8, 0.16, coat=0.6) for i, tone in enumerate(((0.06, 0.15, 0.42), (0.03, 0.26, 0.52), (0.10, 0.10, 0.34)))]
+    rng = np.random.default_rng(3)
+
+    def blocks(part, x0, y0, x1, y1, z, depth, surfaces):
+        """Splits an area into the uneven blocks that a chip's surface shows."""
+        if depth == 0:
+            part.box(((x0 + x1) / 2, (y0 + y1) / 2, z), (x1 - x0 - 0.0008, y1 - y0 - 0.0008, 0.0003), surfaces[rng.integers(len(surfaces))], 0)
+            return
+        cut = 0.32 + 0.36 * rng.random()
+        if x1 - x0 > y1 - y0:
+            x = x0 + (x1 - x0) * cut
+            blocks(part, x0, y0, x, y1, z, depth - 1, surfaces)
+            blocks(part, x, y0, x1, y1, z, depth - 1, surfaces)
+        else:
+            y = y0 + (y1 - y0) * cut
+            blocks(part, x0, y0, x1, y, z, depth - 1, surfaces)
+            blocks(part, x0, y, x1, y1, z, depth - 1, surfaces)
+
     for i in range(8):
-        die.box((-0.0375 + (i % 4) * 0.025, -0.060 + (0.019 if i < 4 else -0.019), 0.0125), (0.0215, 0.024, 0.0003), mat(f"block{i % 2}", tones[i % 2], 0.8, 0.16, coat=0.6), 0)
+        x, y = -0.0375 + (i % 4) * 0.025, -0.060 + (0.019 if i < 4 else -0.019)
+        blocks(die, x - 0.0115, y - 0.0125, x + 0.0115, y + 0.0125, 0.0125, 5, tones)
+    blocks(die, -0.049, -0.0665, 0.049, -0.0535, 0.0125, 5, tones[1:])
+    blocks(io, -0.060, 0.009, 0.060, 0.095, 0.0125, 7, [gilt, mat("gilt_dark", (0.52, 0.34, 0.16), 1, 0.26)])
     parts += [io, cache, die]
 
     solder = Part("solder", (0, 0, 0.45))
@@ -682,6 +701,70 @@ def cpu():
     lid.label((0.004, 0.008, 0.0344), (0.246, 0.200), printed("cpu_print", (1024, 832), marking, 0.5, 0.5))
     parts.append(lid)
     return parts
+
+
+def socket():
+    """The place this processor sits in, drawn around it: the processor's own origin is the middle of the socket."""
+    m = common()
+    floor = -0.078
+    card = Part("board", (0, 0, 0))
+    card.shape(box(-1.1, -1.1, 1.1, 1.1).difference(box(-0.13, -0.13, 0.13, 0.13)), floor - 0.016, floor, board_material(71, rough=0.5, base=(6, 8, 12), trace=(16, 22, 32)), planar=(-1.1, -1.1, 1.1, 1.1), bevel=0.002)
+    card.box((0, 0, floor - 0.012), (0.27, 0.27, 0.004), m["chip"], 0)
+    rng = np.random.default_rng(11)
+    # Power stages and their coils along two sides, as on the motherboard model.
+    for i in range(9):
+        for x, y in ((-0.60, 0.44 - i * 0.115), (-0.42 + i * 0.115, 0.62)):
+            card.box((x, y, floor + 0.038), (0.088, 0.088, 0.076), m["chip"], 0.010)
+            card.box((x, y, floor + 0.0765), (0.058, 0.058, 0.002), m["dark_alu"], 0)
+            a, b = (x - 0.115, y) if x == -0.60 else (x, y + 0.115)
+            card.box((a, b, floor + 0.011), (0.066, 0.066, 0.020), m["chip"], 0.002)
+    capacitors(card, m, [(-0.44, 0.40 - i * 0.10) for i in range(9)] + [(-0.34 + i * 0.10, 0.46) for i in range(8)], floor, 0.030, 0.085)
+    for i in range(150):
+        x, y = rng.uniform(-0.40, 0.95), rng.uniform(-0.95, -0.42)
+        if i > 90:
+            x, y = rng.uniform(0.42, 0.95), rng.uniform(-0.42, 0.40)
+        across = rng.random() < 0.5
+        card.box((x, y, floor + 0.005), (0.022, 0.012, 0.011) if across else (0.012, 0.022, 0.011), m["ceramic"], 0.001, segments=1)
+        for e in (-1, 1):
+            card.box((x + e * 0.009 * across, y + e * 0.009 * (not across), floor + 0.0052), (0.006, 0.0125, 0.0116) if across else (0.0125, 0.006, 0.0116), m["nickel"], 0, segments=1)
+    for i in range(6):
+        card.box((0.44 + 0.115 * (i % 3), -0.60 - 0.13 * (i // 3), floor + 0.010), (0.070, 0.090, 0.020), m["chip"], 0.002)
+
+    housing = Part("housing", (0, 0, 0))
+    outer = rounded(-0.245, -0.262, 0.245, 0.262, 0.018)
+    seat = box(-0.203, -0.203, 0.203, 0.203).union(unary_union([Point(x, y).buffer(0.02) for x in (-0.203, 0.203) for y in (-0.10, 0.10)]))
+    housing.shape(Polygon(outer).difference(seat), floor, -0.002, m["plastic"], bevel=0.003)
+    housing.shape(box(-0.206, -0.206, 0.206, 0.206).difference(box(-0.060, -0.060, 0.060, 0.060)), floor, -0.034, m["chip"], bevel=0)
+
+    pins = Part("pins", (0, 0, 0))
+    for i in range(40):
+        for j in range(40):
+            if (13 < i < 26 and 13 < j < 26) or ((i < 1 or i > 38) and (j < 1 or j > 38)):
+                continue
+            x, y = -0.1833 + i * 0.0094, -0.1833 + j * 0.0094
+            pins.box((x, y - 0.0012, -0.0275), (0.0030, 0.0062, 0.0014), m["gold"], 0, rot=("X", 0.95))
+
+    # The steel frame swings on a hinge at the back. Its window leaves the lid clear and presses on the base's edge.
+    frame = Part("frame", (0, 0, 0))
+    plate = box(-0.262, -0.292, 0.262, 0.285).buffer(-0.02).buffer(0.02)
+    frame.shape(plate.difference(box(-0.1955, -0.1955, 0.1955, 0.1955).buffer(-0.004).buffer(0.004)), 0.0075, 0.0165, m["nickel"], bevel=0.0022)
+    for x in (-1, 1):
+        frame.box((x * 0.232, 0, 0.0185), (0.012, 0.40, 0.005), m["nickel"], 0.002)
+        frame.tube([(x * 0.10, 0.300, 0.004), (x * 0.22, 0.300, 0.004)], 0.012, m["nickel"], 16)
+    frame.box((0, -0.302, 0.0120), (0.10, 0.034, 0.009), m["nickel"], 0.002)
+
+    base = Part("mount", (0, 0, 0))
+    base.shape(box(-0.285, -0.34, 0.285, 0.335).buffer(-0.02).buffer(0.02).difference(box(-0.249, -0.266, 0.249, 0.266)), floor, floor + 0.012, m["nickel"], bevel=0.002)
+    for x in (-1, 1):
+        for y in (-0.318, 0.318):
+            base.cyl((x * 0.255, y, floor + 0.022), 0.022, 0.022, m["nickel"], 28)
+            base.cyl((x * 0.255, y, floor + 0.0335), 0.011, 0.002, m["chip"], 6, bevel=0)
+        base.box((x * 0.16, 0.316, -0.036), (0.050, 0.012, 0.086), m["nickel"], 0.003)
+    base.box((0, -0.322, -0.040), (0.13, 0.010, 0.076), m["nickel"], 0.002)
+
+    lever = Part("lever", (0, 0, 0))
+    lever.tube([(0.262, 0.250, -0.030), (0.300, 0.250, -0.030), (0.300, 0.10, -0.028), (0.300, -0.26, -0.026), (0.304, -0.36, -0.018), (0.330, -0.40, -0.010), (0.366, -0.40, -0.010)], 0.0085, m["nickel"], 14)
+    return [card, housing, pins, frame, base, lever]
 
 
 # ---------- motherboard ----------
@@ -858,4 +941,4 @@ def motherboard():
     return [card, socket, vrm, sinks, cover, rear, slots, pcie, chipset, armour]
 
 
-PRODUCTS = {"gpu": gpu, "keyboard": keyboard, "mouse": mouse, "ram": ram, "cpu": cpu, "motherboard": motherboard}
+PRODUCTS = {"gpu": gpu, "keyboard": keyboard, "mouse": mouse, "ram": ram, "cpu": cpu, "socket": socket, "motherboard": motherboard}

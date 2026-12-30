@@ -1,4 +1,4 @@
-import type { FilmScript, Shot } from "@/components/scenes/film";
+import type { FilmScript, Move, Shot } from "@/components/scenes/film";
 
 /** The middle of the gap between two of the heatsink's fins, right under the left fan. */
 const GAP = -0.898;
@@ -35,11 +35,14 @@ const shots: Shot[] = [
   { at: 1, eye: [2.2, 0.85, 5.3], look: [0, -0.52, 0], up: [-0.06, 1, 0], fov: 28, fit: 1, blur: 0.25, light: 1.1 },
 ];
 
+/** Around the fan's own middle, which is where it sits on the card. */
+const FAN: Move = { parts: ["fan1"], shift: [-0.28, 0.42, 0.62], turn: [-0.5, 0, 0], pivot: [GAP, 0, 0.283], open: [0.54, 0.615], close: [0.86, 0.915] };
+
 export const gpuFilm: FilmScript = {
-  model: "gpu",
-  // The model was built lying down. This stands it up, so its axes match the ones above.
-  stand: Math.PI / 2,
+  props: [{ file: "gpu" }],
+  scale: 1,
   shots,
+  labels: [0.19, 0.345],
   apart: { open: [0.13, 0.22], close: [0.345, 0.42] },
   layers: {
     shroud: [0, 0, 1.35],
@@ -48,7 +51,7 @@ export const gpuFilm: FilmScript = {
     chip: [0, 0, -0.14], pcb: [0, 0, -0.3], pcie: [0, 0, -0.3], bracket: [-0.4, 0, 0.1],
     backplate: [0, 0, -0.72],
   },
-  solo: { part: "fan1", move: [-0.28, 0.42, 0.62], tip: -0.5, open: [0.54, 0.615], close: [0.86, 0.915] },
+  moves: [FAN],
   spin: ["fan1", "fan2", "fan3"],
 };
 

@@ -166,11 +166,11 @@
   & pre { overflow-x: auto; }
 }
 
-/* ---------- The opening film ---------- */
+/* ---------- Films ---------- */
 
 /* Without 3D it reads as an ordinary page: the picture and headline, the layers, then the captions. */
-/* It starts behind the menu bar, so the first screen is all picture. */
-.stage:has(> .film) { margin-top: -4rem; }
+/* The first one starts behind the menu bar, so the first screen is all picture. */
+.stage:has(> [data-hero]) { margin-top: -4rem; }
 .film { background: #000; }
 .film-cover { position: relative; min-height: 100svh; }
 .film-opening, .film-closing { position: relative; text-align: center; }
@@ -188,6 +188,8 @@
     & .film-view { position: sticky; top: 0; height: 100svh; overflow: clip; }
     & .film-cover, & .film-beats { position: absolute; inset: 0; }
     & .film-apart { display: none; }
+    /* The later films start in the dark. */
+    &:not([data-hero]) .scene-poster { display: none; }
     & .film-labels { display: block; }
     & .film-beats { display: block; padding: 0; pointer-events: none; }
     & .film-beat, & .film-closing { visibility: hidden; position: absolute; }

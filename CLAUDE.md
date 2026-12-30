@@ -33,7 +33,7 @@ Next.js 16, React 19, TypeScript, Tailwind 4 · React Three Fiber, Drei, GSAP, L
 
 - `src/lib/`: business rules, no page code. Orders and stock are in `orders.ts`, prices in `pricing.ts`, all store settings in `settings.ts`.
 - `src/app/actions/`: the only code that changes data. Every admin action starts with `requireAdmin()`, and every admin page uses `adminPage()`.
-- `src/lib/admin/fields.ts`: what each admin form shows. `src/components/scenes/`: the 3D homepage. `film.tsx` plays one pinned film per product from a script such as `gpu-film.ts`; `canvas.tsx` holds the older scenes until each gets its film. `tools/models/`: the Blender source of the models.
+- `src/lib/admin/fields.ts`: what each admin form shows. `src/components/scenes/`: the 3D homepage. `film.tsx` plays one pinned film per product from a script such as `gpu-film.ts`, with its captions in `film-text.ts`; `canvas.tsx` holds the older scenes until each gets its film. `tools/models/`: the Blender source of the models.
 
 ## Security
 

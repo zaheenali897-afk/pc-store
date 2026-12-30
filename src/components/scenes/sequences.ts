@@ -1,4 +1,4 @@
-import type { ModelName } from "@/lib/settings";
+import type { SceneModel } from "@/components/scenes/parts";
 
 /** Whole-model pose. Pitch leans the top towards the viewer; x and y shift it. */
 type Pose = { pitch: number; yaw: number; roll: number; zoom: number; x: number; y: number };
@@ -19,22 +19,7 @@ const smooth = "power2.inOut";
 const base: Pose = { pitch: 0, yaw: 0, roll: 0, zoom: 1, x: 0, y: 0 };
 
 /** Every product has its own choreography. Times run from 0 to 1 over the scroll distance. */
-export const SEQUENCES: Record<ModelName, Sequence> = {
-  // The card turns side on, its layers slide out in the order air and heat pass through them, and it closes.
-  gpu: {
-    scale: 1.26,
-    labels: "rows",
-    stand: Math.PI / 2,
-    start: { ...base, pitch: 0.12, yaw: 0.42, zoom: 0.96 },
-    play(timeline, pose, part) {
-      timeline
-        .to(pose, { yaw: -0.98, pitch: 0.24, zoom: 0.68, x: 0.35, duration: 0.34, ease: smooth }, 0.04)
-        .to(part("fan1", "fan2", "fan3", "shroud", "bracket", "heatsink", "thermal", "chip", "pcb", "pcie", "backplate"), { open: 1, duration: 0.24, stagger: 0.012, ease: smooth }, 0.1)
-        .to(pose, { yaw: -0.74, pitch: 0.2, duration: 0.24, ease: "sine.inOut" }, 0.44)
-        .to(part("backplate", "pcie", "pcb", "chip", "thermal", "heatsink", "bracket", "shroud", "fan1", "fan2", "fan3"), { open: 0, duration: 0.18, stagger: 0.007, ease: smooth }, 0.7)
-        .to(pose, { yaw: 0.34, pitch: 0.12, zoom: 0.96, x: 0, duration: 0.26, ease: smooth }, 0.72);
-    },
-  },
+export const SEQUENCES: Record<SceneModel, Sequence> = {
   // Keys lift in a wave from left to right, then a low pass between the layers.
   keyboard: {
     scale: 1,
@@ -88,23 +73,6 @@ export const SEQUENCES: Record<ModelName, Sequence> = {
         .to(pose, { yaw: 0.28, pitch: 0.16, zoom: 1.24, x: 0.5, y: -0.5, duration: 0.2, ease: smooth }, 0.5)
         .to(pose, { yaw: Math.PI * 2 - 0.42, pitch: 0.1, zoom: 1, x: 0, y: -0.2, duration: 0.3, ease: smooth }, 0.7)
         .to(part("chips_front", "chips_back", "pad_front", "pad_back", "spreader_front", "spreader_back", "leds", "diffuser"), { open: 0, tip: 0, duration: 0.18, stagger: 0.008, ease: smooth }, 0.7);
-    },
-  },
-  // Straight down on the lid first. It lifts and tips back, and the view sinks to the silicon.
-  cpu: {
-    scale: 5.7,
-    labels: "columns",
-    stand: 0,
-    start: { ...base, pitch: 1.18, yaw: 0.22 },
-    play(timeline, pose, part) {
-      timeline
-        .to(pose, { pitch: 0.5, yaw: 0.78, zoom: 0.7, y: -1.05, duration: 0.36, ease: smooth }, 0.04)
-        .to(part("heat_spreader"), { open: 1, duration: 0.26, ease: "power2.out" }, 0.1)
-        .to(part("solder", "die", "cache_die", "io_die", "layer_logic", "layer_signal", "layer_power", "contacts", "capacitors"), { open: 1, duration: 0.2, stagger: 0.025, ease: smooth }, 0.16)
-        .to(part("heat_spreader"), { open: 1.12, tip: -0.7, duration: 0.18, ease: smooth }, 0.46)
-        .to(pose, { pitch: 0.62, yaw: 1.5, zoom: 1.5, y: -1.85, duration: 0.2, ease: smooth }, 0.5)
-        .to(pose, { pitch: 1.14, yaw: -0.16, zoom: 1, y: 0, duration: 0.26, ease: smooth }, 0.74)
-        .to(part("capacitors", "contacts", "layer_power", "layer_signal", "layer_logic", "io_die", "cache_die", "die", "solder", "heat_spreader"), { open: 0, tip: 0, duration: 0.16, stagger: 0.01, ease: smooth }, 0.72);
     },
   },
   // Parts rise in the order power reaches them, under a slow pass across the board.

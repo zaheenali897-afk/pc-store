@@ -5,7 +5,8 @@ test("the homepage has every section in order, fits the screen and sends safe he
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const order = await page.evaluate(() => [...document.querySelectorAll("[data-scene]")].map((scene) => scene.getAttribute("data-scene")));
   await expect(page.locator("[data-film=gpu]").getByRole("link", { name: "Shop Now" })).toBeVisible();
-  expect(order).toEqual(["keyboard", "mouse", "ram", "cpu", "motherboard"]);
+  expect(order).toEqual(["motherboard", "ram", "keyboard", "mouse"]);
+  await expect(page.locator("[data-film=cpu]").getByRole("heading", { name: "The processor" })).toBeAttached();
   await expect(page.getByRole("link", { name: "Keyboards" }).last()).toBeAttached();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 

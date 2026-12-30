@@ -8,9 +8,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { createFloor, Finish } from "@/components/scenes/finish";
-import { PARTS } from "@/components/scenes/parts";
+import { PARTS, type SceneModel } from "@/components/scenes/parts";
 import { SEQUENCES, type PartState } from "@/components/scenes/sequences";
-import type { ModelName } from "@/lib/settings";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -21,7 +20,7 @@ const WIDE = 1024;
 const HINGE = new THREE.Vector3(1, 0, 0);
 
 /** side: -1 puts the product in the left column, 1 in the right. */
-export type SceneElement = { model: ModelName; element: HTMLElement; side: -1 | 1 };
+export type SceneElement = { model: SceneModel; element: HTMLElement; side: -1 | 1 };
 
 function Model({ model, element, side: column, stage, shadows, reflections }: SceneElement & { stage: HTMLElement; shadows: boolean; reflections: boolean }) {
   const { scene } = useGLTF(`/scenes/${model}.glb`, false);
@@ -229,7 +228,7 @@ function Lights({ shadows }: { shadows: boolean }) {
 export default function SceneCanvas({ scenes, stage, onTooSlow }: { scenes: SceneElement[]; stage: HTMLElement; onTooSlow: () => void }) {
   const [quality, setQuality] = useState(1);
   const [inView, setInView] = useState(true);
-  const [near, setNear] = useState<ModelName[]>([]);
+  const [near, setNear] = useState<SceneModel[]>([]);
 
   useEffect(() => {
     const visible = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));

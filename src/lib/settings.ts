@@ -11,7 +11,7 @@ const colour = (fallback: string) => z.string().regex(/^#[0-9a-f]{6}$/i, "Use a 
 const amount = z.number().int().min(0).max(2_000_000_000).default(0);
 const links = (fallback: { label: string; href: string }[]) => z.array(z.object({ label: text(40), href: link })).max(12).default(fallback);
 
-export const MODELS = ["gpu", "keyboard", "mouse", "ram", "cpu", "motherboard"] as const;
+export const MODELS = ["gpu", "cpu", "motherboard", "ram", "keyboard", "mouse"] as const;
 export type ModelName = (typeof MODELS)[number];
 
 const scene = (model: ModelName, heading: string, body: string, href: string) => ({ model, visible: true, heading, body, href, imageId: "" });
@@ -43,11 +43,11 @@ export const settingSchemas = {
     body: text(300, "Graphics cards, processors, motherboards, memory, keyboards and mice. Turn one around, look inside, then add it to your cart."),
     scenes: z.array(z.object({ model: z.enum(MODELS), visible: z.boolean().default(true), heading: text(80), body: text(400), href: link, imageId: id })).max(6).default([
       scene("gpu", "Inside a graphics card", "One small chip does the work. Every other layer is there to power it, cool it or protect it.", "/shop/graphics-cards"),
-      scene("keyboard", "The mechanical keyboard", "Every key has its own switch, spring and light, held square by a metal plate.", "/shop/gaming-keyboards"),
-      scene("mouse", "The gaming mouse", "Light runs under the shell from the wheel to your palm. A small sensor beneath it reads the desk.", "/shop/gaming-mice"),
-      scene("ram", "The memory", "Memory chips sit between two mirrored heat spreaders. The light bar above them glows through the top edge.", "/shop/gaming-ram"),
       scene("cpu", "The processor", "Lift the metal lid and the real processor is a few slivers of silicon, each thinner than a coin.", "/shop/gaming-processors"),
       scene("motherboard", "The motherboard", "Everything plugs in here. Power stages sit beside the socket, under their own heatsinks.", "/shop/gaming-motherboards"),
+      scene("ram", "The memory", "Memory chips sit between two mirrored heat spreaders. The light bar above them glows through the top edge.", "/shop/gaming-ram"),
+      scene("keyboard", "The mechanical keyboard", "Every key has its own switch, spring and light, held square by a metal plate.", "/shop/gaming-keyboards"),
+      scene("mouse", "The gaming mouse", "Light runs under the shell from the wheel to your palm. A small sensor beneath it reads the desk.", "/shop/gaming-mice"),
     ]),
     reasonsHeading: text(80, "How we sell hardware"),
     reasons: z.array(z.object({ title: text(60), body: text(240) })).max(6).default([
